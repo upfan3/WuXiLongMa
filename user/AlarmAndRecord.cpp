@@ -436,18 +436,18 @@ void OnTickAlarm(void)
 							 }
 							 
 
-							 if(pgACmointor->st_Ib>gInOverILimit)//B相过流
-							 {
-								if(gpAlarmbit->bit_IN_OVER_IB==0) 
-								 addAlarm(IN_IB,0,HIGH_);
-								 gpAlarmbit->bit_IN_OVER_IB=1;
-							 }
-							 else 
-							 {
-									if(gpAlarmbit->bit_IN_OVER_IB==1) 
-										minusAlarm(IN_IB,0,HIGH_);
-									gpAlarmbit->bit_IN_OVER_IB=0;
-							 }
+//							 if(pgACmointor->st_Ib>gInOverILimit)//B相过流
+//							 {
+//								if(gpAlarmbit->bit_IN_OVER_IB==0) 
+//								 addAlarm(IN_IB,0,HIGH_);
+//								 gpAlarmbit->bit_IN_OVER_IB=1;
+//							 }
+//							 else 
+//							 {
+//									if(gpAlarmbit->bit_IN_OVER_IB==1) 
+//										minusAlarm(IN_IB,0,HIGH_);
+//									gpAlarmbit->bit_IN_OVER_IB=0;
+//							 }
 							 
 							 
 							 		 if(pgACmointor->st_Uc>gInOverVLimit)//C相过压
@@ -466,18 +466,18 @@ void OnTickAlarm(void)
 							 }
 							 
 							 
-							 if(pgACmointor->st_Ic>gInOverILimit)//C相过流
-							 {
-								if(gpAlarmbit->bit_IN_OVER_IC==0) 
-								 addAlarm(IN_IC,0,HIGH_);
-								 gpAlarmbit->bit_IN_OVER_IC=1;
-							 }
-							 else
-							 {
-									 if(gpAlarmbit->bit_IN_OVER_IC==1) 
-										minusAlarm(IN_IC,0,HIGH_);
-									gpAlarmbit->bit_IN_OVER_IC=0;
-							 }
+//							 if(pgACmointor->st_Ic>gInOverILimit)//C相过流
+//							 {
+//								if(gpAlarmbit->bit_IN_OVER_IC==0) 
+//								 addAlarm(IN_IC,0,HIGH_);
+//								 gpAlarmbit->bit_IN_OVER_IC=1;
+//							 }
+//							 else
+//							 {
+//									 if(gpAlarmbit->bit_IN_OVER_IC==1) 
+//										minusAlarm(IN_IC,0,HIGH_);
+//									gpAlarmbit->bit_IN_OVER_IC=0;
+//							 }
 
 							 
 							 		 
@@ -1063,8 +1063,10 @@ void OnTickAlarm(void)
 												 
 		}										 
 		//										 
-															
-
+		{
+			SetBattWarning();//锂电告警
+		}													
+		
 
 		if((gWarnbit&0x007fffE0)!=0)//检查输入告警
 		        outAlarm[0]=1;
@@ -1118,7 +1120,7 @@ void OnTickAlarm(void)
 				else
 				outAlarm[13]=0;
 
-         if((gWarnbit&0x10000000)!=0)//门禁告警
+       if((gWarnbit&0x10000000)!=0)//门禁告警
 		    outAlarm[14]=1;
 				else
 				outAlarm[14]=0;

@@ -1,13 +1,61 @@
+# --- Keil 编译中间文件 ---
+*.o
+*.obj
+*.d
+*.crf
+*.lnp
+*.lst
+*.map
+*.dep
+*.axf
+*.htm
+
+# 调试/输出目录
+/Debug/
+/Release/
+/Obj/
+
+# 最终生成的二进制文件
+*.hex
+*.bin
+*.elf
+
+# --- Keil IDE 临时文件 ---
+*.uvguix.*
+*.uvoptx
+*.uvprojx.user
+
+# 工程备份文件
+*.bak
+*.uvprojx.bak
+*.uvoptx.bak
+
+# Keil 编辑临时文件
+*.TMP
+
+# --- 通用忽略 ---
+*.~*
+Thumbs.db
+.DS_Store
+
+# 版本控制目录
+.svn/
+.vscode/
+
+# --- 编译输出目录 ---
+Objects/
+.eide/
+DebugConfig/
+
+# --- 其它项目文件 ---
+.clang-format
+.eide.usr.ctx.json
+H5270_CPP_freeRTOS.code-workspace
+H52C0RTOS.uvprojx
 *.txt
-/bin
-/Objects 
-/Listings
-gdh52c0.uvguix.ASUS
-gdh52c0.uvoptx
-gdh52c0.uvprojx
-Objects/can.d
-.gitignore
-Objects/battery.d
-.gitignore
-EventRecorderStub.scvd
-gdh52c0.uvguix.31245
+JLinkSettings.ini
+user.rar
+lib.rar
+*.xlsx
+*.zip
+.claude/

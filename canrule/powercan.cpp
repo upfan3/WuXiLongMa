@@ -432,7 +432,7 @@ void PowrCan:: DuleWiteData(CanBuf *prbuf)
 											{
 												  if((prbuf->data[7]&0x80)==0)
 												 {
-													  minusAlarm(USER_BREAK,2*ADR+3,BREAK);
+   													  minusAlarm(USER_BREAK,2*ADR+3,BREAK);
 													  //userfuseflag[0]=0;
 													   pDC8data[ch]&=0x7F;;
 												 }

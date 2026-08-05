@@ -22,12 +22,16 @@ const Ts_nvic usartNvic[4]={USART0_IRQn,0,2,USART1_IRQn,0,3,USART2_IRQn,1,2,UART
 //*************初始化USART合局变量*******************************************************************/
 Queue<u8> com4rbuf(COM1RECVBUF),com4sbuf(0);
 Queue<u8> com3rbuf(40),com3sbuf(15);
+Queue<u8> com1rbuf(450),com1sbuf(16);
 UsartPort gcom4(COM4,9600,&com4rbuf,&com4sbuf);
-UsartPort gcom3(COM3,4800,&com3rbuf,&com3sbuf);
+UsartPort gcom3(COM3,9600,&com3rbuf,&com3sbuf); //背板RS485_2
+UsartPort gcom1(COM1,9600,&com1rbuf,&com1sbuf); //背板RS485_1
 UsartPort *pusart4=&gcom4;
-UsartPort *pusart3=&gcom3;
+UsartPort *pusart3=&gcom3;	
+UsartPort *pusartBatt   = &gcom1;
 //#pragma arm section code=".ARM.__at_0x8002440" 
 extern u16 packlen;
+//extern u8 UpdateFlag;
 #ifdef __cplusplus
  extern "C" {
 #endif
@@ -105,11 +109,11 @@ void UART3_IRQHandler ()
 }
 
 
-//void USART0_IRQHandler ()
-//{
-//	
-//	UsartPort::IRQpfn(gcom1);
-//}
+void USART0_IRQHandler ()
+{
+	
+	UsartPort::IRQpfn(gcom1);
+}
 
 
 void USART2_IRQHandler ()
@@ -131,7 +135,35 @@ void UsartPort::DisableRecv(void)
 {
 	usart_interrupt_disable(usartCom[m_Comid], USART_INT_RBNE);
 }
-
+void UsartPort::CRCcheck(u8 *pdat,u8 len)
+{	//计算CRC校验值
+		u16 regcrc=0xFFFF;
+			for( u8 i=0;i<len-2;i++)
+			{
+				regcrc=regcrc^(u16)pdat[i];
+				for(u8 j=0;j<8;j++)
+				{
+					   if((regcrc&0x0001)==0x0001)
+						 {
+							  regcrc=regcrc>>1;
+							 regcrc=regcrc^0xA001;
+					
+							
+						 }
+             else
+						 {
+							 regcrc=regcrc>>1;
+						 }
+						 
+							
+				}
+				
+				
+				
+			}
+			
+     *(u16 *)&pdat[len-2]=regcrc;
+}
 
 UsartPort::UsartPort(u8 Comid,u16 bouad,Queue<u8> *rdatbuf,Queue<u8> *sdatbuf)
 {
@@ -253,6 +285,7 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 	u16 i=0;
    
 	 
+
 	  if(UpdateFlag==0)//非升级状态情况下
 		{
 	    if(m_rendflag==0) //等待0x0D
@@ -263,31 +296,34 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 						m_precvdat->read=0;
 				}
 				
-				return;
+//				return;
 				
 			}
 	      m_rendflag=0;
 			_size=m_precvdat->size();
 			
 			 tmp=_size;
+			//队列空
 	     if(_size==0)
 				 return;
 		 DisableRecv();//关串口接收中断
 			 
 
-			 	for(u16 t=m_precvdat->read;t<m_precvdat->write;t++)
-				{    if(((m_precvdat->base[t]=='M')&&(m_precvdat->base[t+1]=='N')&&(m_precvdat->base[t+2]=='C'))||(m_precvdat->base[t]==0x7E))
-						{
+//			 	for(u16 t=m_precvdat->read;t<m_precvdat->write;t++)
+//				{    if(((m_precvdat->base[t]=='M')&&(m_precvdat->base[t+1]=='N')&&(m_precvdat->base[t+2]=='C'))||(m_precvdat->base[t]==0x7E))
+//						{
 
-							m_precvdat->read=t;
-							 break;
-						}
-			  }
+//							m_precvdat->read=t;// 将读指针更新到帧头位置
+//							 break;
+//						}
+//			  }
+
+			 pdat=&m_precvdat->base[m_precvdat->read];
 			 
-			  pdat=&m_precvdat->base[m_precvdat->read];
 			 
-			 
-			 
+			     u8 dbg_buf[40] = {0};
+    for(u8 i=0; i<_size && i<40; i++)
+        dbg_buf[i] = pdat[i];
 			 
 			 
 			 
@@ -405,6 +441,90 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 	
     }
 }
+
+bool  UsartPort::onRecvCommon(PTRFUN1 pFun)
+{
+	size_t _size;
+	u8 *pdat = NULL, i = 0;
+	
+	if(m_rendflag==0) //等待0x0D
+	{
+		if(m_precvdat->IsFull())
+		{
+				m_precvdat->write=0;
+				m_precvdat->read=0;
+		}
+		
+		return false;
+		
+	}
+
+	m_rendflag = 0;
+	_size = m_precvdat->size();
+	pdat = m_precvdat->base;
+	
+	
+	
+	if(_size==0)
+		return false;
+	
+	DisableRecv();//关串口接收中断
+			 
+
+			 	for(u16 t=m_precvdat->read;t<m_precvdat->write;t++)
+				{    if(((m_precvdat->base[t]=='M')&&(m_precvdat->base[t+1]=='N')&&(m_precvdat->base[t+2]=='C'))||(m_precvdat->base[t]==0x7E))
+						{
+
+							m_precvdat->read=t;// 将读指针更新到帧头位置
+							 break;
+						}
+			  }
+			 // 定位到有效数据的起始位置
+			  pdat=&m_precvdat->base[m_precvdat->read];
+	
+	if(pFun!=NULL)
+	 pFun((u8 *)pdat,&_size);
+	
+	m_precvdat->write=0;
+	m_precvdat->read=0;
+  pdat	= NULL;	
+	EnableRecv();//打开串口接收中断
+	return true;
+}
+
+void  UsartPort::onRecvModulebus(PTRFUN1 pFun)
+ { size_t _size;
+	 u8 *pdat=NULL,i=0;
+	 
+	  _size=m_precvdat->size();
+	  pdat=m_precvdat->base;
+	   
+	     if(_size==0)
+				 return;
+
+
+
+			u16 getcrc,regcrc;
+			getcrc=*((u16*)(&pdat[_size-2]));//获取CRC校验值
+			*((u16*)(&pdat[_size-2]))=0;//清零CRC位置，待新计算，以验以接收数据是否正确
+			 CRCcheck( pdat, _size);
+			regcrc=*((u16*)(&pdat[_size-2]));//获取CRC校验值
+			
+				
+    
+			 if(getcrc==regcrc)//验以接收数据是否正确
+			 {
+				 if(pFun!=NULL)
+			   pFun((u8 *)pdat,NULL);
+				
+			 }
+			  m_precvdat->write=0;
+			  m_precvdat->read=0;
+		
+       pdat	= NULL;	
+	 
+ }
+
 
 //#pragma arm section
 

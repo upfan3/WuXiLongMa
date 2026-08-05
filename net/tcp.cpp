@@ -51,7 +51,7 @@ u8 *DuleWithNetData(u8 *pdat,u16 *plen)
 	}
 	else if((pdat[2]==0)&&(pdat[3]==0))//Modbus Tcp
 	{
-		psend=ModbusDulewithData(pdat,plen);
+//		psend=ModbusDulewithData(pdat,plen);
 	}
 
 }

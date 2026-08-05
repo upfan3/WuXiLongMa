@@ -941,18 +941,18 @@ void CYDT1363::DuleWith1363Data(void) // 1363协议打包处理
 				setE1A1();
 			}
 
-			//							else if(m_cid2==0xA3)
-			//							{
-			//									setE2A3();
-			//							}
-			//							else if(m_cid2==0xA4)
-			//							{
-			//									setE2A4();
-			//							}
-			//							else if(m_cid2==0xA5)
-			//							{
-			//									setE2A5();
-			//							}
+			else if(m_cid2==0xA3)//获取配电单元参数
+			{
+				setE2A3();
+			}
+			else if(m_cid2==0xA4)
+			{
+				setE2A4();
+			}
+			else if(m_cid2==0xA5)
+			{
+				setE2A5();
+			}
 			//
 			//							else if(m_cid2==0xA6)
 			//							{
@@ -3641,6 +3641,7 @@ void CYDT1363::set4144(void) // 整流模块获取告警量
 void CYDT1363::set4244(void) // 直流瓶获取告警量
 {
 	u8 command_group = 0;
+	u8 *pDC8data = gDCdistribution.pst_status;
 	SetOneByteData(m_dataflag);
 
 	///////////////////////////////直流配电告警内容///////////////////////////////////////////////////////////////////////////////
@@ -3655,7 +3656,9 @@ void CYDT1363::set4244(void) // 直流瓶获取告警量
 	SetOneByteSwitchStatus(AlarmVolitage, 1);			   // 过压欠压告警
 	SetOneByteData(1);									   // 电池熔丝数
 	SetOneByteSwitchStatus(0x03, (gWarnbit & 0x20000000)); // 电池熔丝
-	SetOneByteData(0);									   // 直流负载回路数
+	SetOneByteData(2);									   // 直流负载回路数
+	SetOneByteSwitchStatus(0x03, (pDC8data[0] & 0x00000080)); // 配电单元负载分路断告警
+	SetOneByteSwitchStatus(0x03, (pDC8data[1] & 0x00000080)); // 配电单元负载分路断告警
 	SetOneByteData(0);									   // 绝缘告警（未用项）
 	SetOneByteData(3);									   // 自定义P=2+N N=1
 	SetOneByteSwitchStatus(0x80, (gWarnbit & 0x00000008)); // 电池下电
@@ -4048,6 +4051,221 @@ void CYDT1363::setE1A1(void)
 	Set1363Packet();
 }
 
+void CYDT1363::setE2A3(void)
+{
+	u8 command_group = 0;
+	///////////////////////////////配电单元部分的遥测内容//////////////////////////////////////////////////////////////////
+
+	if (AsciitoHex(&command_group, &m_recvdata[0]) == 0)
+	{
+		ReturnVailData(6);
+		return;
+	} // 无效命令;
+	if (command_group == 0xff)
+	{
+		SetOneByteData(m_dataflag);
+		if (usart3ConnetTimeOut > 0)
+		{
+			SetOneByteData(4); // 配电单元数量 M
+			for (u8 i = 0; i < 4; i++)
+			{
+				SetFourByteData((float)gDCdistribution.pst_I[i] / 10);		// 配电单元电流
+				SetOneByteData(1);											// 铁塔自定义字段数量
+				SetFourByteData((float)gDCdistribution.pst_enerqy[i] / 10); // 配电单元电能
+				SetFourByteData(25); //配电单元机内温度 
+				SetOneByteData(i+1);//配电单元序号
+				SetOneByteData(0);											// 厂家自定义字段数量
+			}
+		}
+		else if (usart3ConnetTimeOut == 0)
+		{
+			SetOneByteData(2); // 配电单元数量 M
+			for (u8 i = 0; i < 2; i++)
+			{
+				SetFourByteData((float)gDCdistribution.pst_I[4 + i] / 10);		// 配电单元电流
+				SetOneByteData(1);												// 铁塔自定义字段数量
+				SetFourByteData((float)gDCdistribution.pst_enerqy[4 + i] / 10); // 配电单元电能
+				SetFourByteData(25); //配电单元机内温度 
+				SetOneByteData(i+1);//配电单元序号
+				SetOneByteData(0);												// 厂家自定义字段数量
+			}
+		}
+	}
+	else if ((command_group <= 4) && (command_group > 0))
+	{
+
+		if (usart3ConnetTimeOut > 0)
+		{
+			SetOneByteData(m_dataflag);
+			SetFourByteData((float)gDCdistribution.pst_I[command_group - 1] / 10);		// 配电单元电流
+			SetOneByteData(1);															// 铁塔自定义字段数量
+			SetFourByteData((float)gDCdistribution.pst_enerqy[command_group - 1] / 10); // 配电单元电能
+			SetFourByteData(25); //配电单元机内温度 
+			SetOneByteData(command_group);//配电单元序号
+			SetOneByteData(0);															// 厂家自定义字段数量
+		}
+		else if ((usart3ConnetTimeOut == 0) & (command_group <= 2))
+		{
+			SetOneByteData(m_dataflag);
+			SetFourByteData((float)gDCdistribution.pst_I[4 + command_group - 1] / 10);		// 配电单元电流
+			SetOneByteData(1);																// 铁塔自定义字段数量
+			SetFourByteData((float)gDCdistribution.pst_enerqy[4 + command_group - 1] / 10); // 配电单元电能
+			SetFourByteData(25); //配电单元机内温度 
+			SetOneByteData(command_group);//配电单元序号
+			SetOneByteData(0);																// 厂家自定义字段数量
+		}
+		else
+		{
+			ReturnVailData(6);
+			return;
+		}
+	}
+	else
+	{
+		ReturnVailData(6);
+		return;
+	}
+
+	///////////////////////////////数据打包///////////////////////////////////////////////////////////////////////////////
+	SetDataLen(m_sdatlen);
+	Set1363Packet();
+}
+void CYDT1363::setE2A4(void)
+{
+		u8 command_group = 0;
+	u8 *pDC8data = gDCdistribution.pst_status;
+
+	///////////////////////////////配电单元告警内容///////////////////////////////////////////////////////////////////////////////
+	if (AsciitoHex(&command_group, &m_recvdata[0]) == 0)
+	{
+		ReturnVailData(6);
+		return;
+	} // 无效命令;
+	if (command_group == 0xff)
+	{
+		SetOneByteData(m_dataflag);
+
+		u8 downChNum = 4;
+		if (gSetExternDo == 0) // 未使用扩展Do
+		{
+			downChNum = 4;
+		}
+		else if (gSetExternDo == 1) // 使用扩展Do
+		{
+			downChNum = 2;
+		}
+
+		SetOneByteData(downChNum); // 配电单元数量 M
+		for (u8 i = 0; i < downChNum; i++)
+		{
+			SetOneByteSwitchStatus(0x80, (pDC8data[i] & 0x00000001)); // 配电单元一次下电告警
+			SetOneByteSwitchStatus(0x03, (pDC8data[i] & 0x00000080)); // 配电单元负载分路断告警
+			SetOneByteData(0);//配电单元过温告警
+			SetOneByteData(0);//配电单元过流告警
+			SetOneByteData(0);//配电单元故障告警
+			SetOneByteData(0);//配电单元反接告警
+			SetOneByteData(i+1);//配电单元序号
+			SetOneByteData(0);										  // 铁塔自定义字段数量 a=0
+			SetOneByteData(0);										  // 厂家自定义字段数量 b=0
+		}
+	}
+	else if ((command_group > 0) && (command_group <= 4))
+	{
+		SetOneByteData(m_dataflag);
+		SetOneByteSwitchStatus(0x80, (pDC8data[command_group - 1] & 0x00000001)); // 配电单元一次下电告警
+		SetOneByteSwitchStatus(0x03, (pDC8data[command_group - 1] & 0x00000080)); // 配电单元负载分路断告警
+		SetOneByteData(0);//配电单元过温告警
+		SetOneByteData(0);//配电单元过流告警
+		SetOneByteData(0);//配电单元故障告警
+		SetOneByteData(0);//配电单元反接告警
+		SetOneByteData(command_group);//配电单元序号
+		SetOneByteData(0);														  // 铁塔自定义字段数量 a=0
+		SetOneByteData(0);														  // 厂家自定义字段数量 b=0
+	}
+	else
+	{
+		ReturnVailData(6);
+		return;
+	}
+
+	///////////////////////////////数据打包///////////////////////////////////////////////////////////////////////////////
+	SetDataLen(m_sdatlen);
+	Set1363Packet();
+}
+void CYDT1363::setE2A5(void)
+{
+	
+	u8 command_group = 0;
+
+	if (AsciitoHex(&command_group, &m_recvdata[0]) == 0)
+	{
+		ReturnVailData(6);
+		return;
+	} // 无效命令;
+	if (command_group == 0xff)
+	{
+		u8 downChNum = 4;
+		if (gSetExternDo == 0) // 未使用扩展Do
+		{
+			downChNum = 4;
+		}
+		else if (gSetExternDo == 1) // 使用扩展Do
+		{
+			downChNum = 2;
+		}
+
+		SetOneByteData(downChNum); // 租户数量 n
+		for (u8 i = 0; i < downChNum; i++)
+		{
+
+			u8 tmpdata = 0;
+			if (gDcParam0[i].st_downModle > 0)
+			{
+				tmpdata = 1;
+			}
+			SetFourByteData(tmpdata);								 // 直流配电单元一次下电使能
+			SetFourByteData((float)gDcParam1[i].st_LDDelay / 10);	 // 下电时间
+			SetFourByteData((float)gDcParam0[i].st_LDVoltage / 100); // 下电电压
+			SetOneByteData(1);										 // 铁塔自定义字段数量 a=1 1
+			SetFourByteData(9);									  // 配电单元名称
+			SetFourByteData(0);										//配电单元供电截止日期
+			SetFourByteData(0);										//配电单元上电授权
+			SetFourByteData(0);										//配电单元用途
+			SetFourByteData(0);										//配电单元过流告警阈值
+			SetFourByteData(1);										//配电单元下电类型	
+			SetOneByteData(i+1);									  //配电单元序号
+			SetOneByteData(0);										 // 厂家自定义字段数量 b=0
+		}
+	}
+	else if ((command_group > 0) && (command_group <= 4))
+	{
+		u8 tmpdata = 0;
+		if (gDcParam0[command_group - 1].st_downModle > 0)
+		{
+			tmpdata = 1;
+		}
+		SetFourByteData(tmpdata);												 // 直流配电单元一次下电使能
+		SetFourByteData((float)gDcParam1[command_group - 1].st_LDDelay / 10);	 // 下电时间
+		SetFourByteData((float)gDcParam0[command_group - 1].st_LDVoltage / 100); // 下电电压
+		SetOneByteData(1);										 // 铁塔自定义字段数量 a=1 1
+		SetFourByteData(9);									  // 配电单元名称
+		SetFourByteData(0);										//配电单元供电截止日期
+		SetFourByteData(0);										//配电单元上电授权
+		SetFourByteData(0);										//配电单元用途
+		SetFourByteData(0);										//配电单元过流告警阈值
+		SetFourByteData(1);										//配电单元下电类型	
+		SetOneByteData(command_group);									  //配电单元序号
+		SetOneByteData(0);										 // 厂家自定义字段数量 b=0
+	}
+	else
+	{
+		ReturnVailData(6);
+		return;
+	}
+	///////////////////////////////数据打包///////////////////////////////////////////////////////////////////////////////
+	SetDataLen(m_sdatlen);
+	Set1363Packet();
+}
 void CYDT1363::set42A7(void) // 错峰参数1获取
 {
 	SetOneByteData(103);

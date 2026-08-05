@@ -16,30 +16,17 @@ void Uart_Task(void * pvParameters)
 //上位机接口及测试用
 	    pusart4->onRecvFrame((PTRFUN1)DuleWithData);
 
-		
-		
-		  if(modelbusreqflag==1)
-			 {
-				 modelbusreqflag=0;
-				
-					pusart3->onRecvFrame((PTRFUN1)DuleWithBranch);
-				 if(setbranchflag==0)
-				 {
-					 pusart3->SendData(getbranch,9);
-				 }
-				 else if(setbranchflag==1)
-				 {
-					 setbranchflag=0;
-					 pusart3->SendData(setbranch,10);
-				 }
-				 
-					 reSetBranch();
-
-			 }
-		
-		
+			pusart3->onRecvModulebus((PTRFUN1)DuleWithInverter);
+			InvCmdPolling();
+		 
+//				bool dataParseDoneFlag = pusartBatt->onRecvCommon((PTRFUN1)DuleWithDataBatteryCommon);
+//				
+//				BattCmdPollingCommon(dataParseDoneFlag);
+//				calculateTotalData();
+			pusartBatt->onRecvModulebus((PTRFUN1)DuleWithInverter);
 			
-		vTaskDelay(150 / portTICK_RATE_MS);
+			
+		vTaskDelay(300 / portTICK_RATE_MS);
 	}
 }
 

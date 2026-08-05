@@ -91,9 +91,9 @@ u16 gk[4]={102,102,102,102};
 u16 gBattDisCap = 100 ; //电池测试放电电量10Ah
 u16 gBattDisSoc = 1000 ;//电池测试放电剩余容量10%
 u16 LowSOC =2000;//电池剩余容量低
-u16 HighLoadCurr = 1000;//负载电流过高 默认值100A
-u16 BDIAlarmValue = 100;//电池放电不平衡度 默认值10A
-u16 Over_ChargeCurrent = 1000; //电池充电过流值 默认值100A
+u16 HighLoadCurr = 9000;//负载电流过高 默认值900A
+u16 BDIAlarmValue = 1000;//电池放电不平衡度 默认值100A
+u16 Over_ChargeCurrent = 5000; //电池充电过流值 默认值500A
 //在此处以上增加双字节参数
 	
 //单字节参数
@@ -141,6 +141,7 @@ u8 branch[8]={0,0,0,0,0,0,0,0};
 u8 gprotocol=0;
 u8 gDoType[9]={1,2,3,4,5,6,5,5,5};//Do1~Do6告警类型
 u8 gSetExternDo = 0;
+u8 gSetCurrent = 0;
 //在此处以上增加单字节参数
 u8 EndParaData=0xFF;
 
@@ -207,7 +208,9 @@ u32 gTotalOcrEnergy=0;
 u32 gDayOcrEnergy=0;
 u32 gMonOcrEnergy=0;
 u32 gYearOcrEnergy=0;
-
+	
+Battery batt[LI_BATTERY_NUM];
+Inverter_t inv;
 
 void InitData()
 {

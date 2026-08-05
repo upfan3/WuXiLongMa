@@ -32,7 +32,10 @@ void SendDataEx(u8 *pbuf,u16 len);
 static void IRQpfn(UsartPort &s);
 void EnableRecv(void);
 void DisableRecv(void);
+void CRCcheck(u8 *pdat,u8 len);
  void onRecvFrame(PTRFUN1 pFun=NULL);
+bool onRecvCommon(PTRFUN1 pFun);
+void	onRecvModulebus(PTRFUN1 pFun);
  void SetTail(u8 taii)
  {
 	   m_tail=taii;

@@ -77,6 +77,21 @@ void ADMonlineDetect(void)
 						 gAcOnLineFlag=0;//
 					 
 					  }	 
+					 
+	for(int i=0;i<3;i++)
+	{
+			if(acOnlineTimer[i]>0)
+			{
+				acOnlineTimer[i]--;
+			}
+			else if(acOnlineTimer[i]==0)//计数超时,模块不在线
+			{
+				gVac[i] = 0;  //将对应相位电压清零
+			}
+	
+	}
+						
+	
 }
 
 
@@ -112,8 +127,6 @@ void DownElectronicDetectAC(void)
 				
 				
 				 if(
-//							  ((gVac[0]==0)&&(gVac[1]==0)&&(gVac[2]==0)&&((*(u16*)(&gpSysData[DCVOLTAGE])<(5250)))&&(acdelay==0))||//少52.5V才触发停电,以停止模块通信故障，引起交流停电告警。
-//						    ((gVac[0]==0)&&(gVac[1]==0)&&(gVac[2]==0)&&((*(s16*)(&gpSysData[TOTAL_BATTI])<-50)))//有放电电流大于5A,三相电压为0 可认为停电
 				        (gVac[0]==0)&&(gVac[1]==0)&&(gVac[2]==0)
 						  )
 						{
@@ -123,8 +136,6 @@ void DownElectronicDetectAC(void)
 
 						}
 						else if(
-//							       (gVac[0]>16000)||(gVac[1]>16000)||(gVac[2]>16000)||// 交流只要有一相恢复160，都恢复停电
-//						         ((gVac[0]==0)&&(gVac[1]==0)&&(gVac[2]==0)&&((*(u16*)(&gpSysData[DCVOLTAGE])>(5300))))//所有交流为0 时，直流大于53V时，才恢复停电
 						          (gVac[0]>16000)||(gVac[1]>16000)||(gVac[2]>16000)
 							     )
 						{

@@ -7,6 +7,11 @@
 //const u8 strDevice[]="H52C0\0";
 
 #define FONT_DATA_BASE 0x08040000
+
+#define INVERT_ADDR 0x1B
+
+#define INVERT_NUM 0x0F
+
 extern u16 FONT_LEN;//读取汉字长度
 
 extern u32 ASC2_1206;//ASCII字模起始位置 固定为偏地址后8个字节
@@ -25,6 +30,14 @@ const char updataLen[]="\"Length Error\"}";
 const char updataPacketErr[]="\"Current Packet Error\"}";
 const char updataCmdErr[]="\"Command Error\"}";
 
+// 逆变器协议只支持功能码03（读数据）
+const u8 InverterCmdPoing[][5] = 
+{
+    {0x03, 0x00, 0x00, 0x00, 0x08},  // GET_INV_AI_DATA: 读取寄存器0~7，共8个模拟量
+    {0x03, 0x00, 0x08, 0x00, 0x01},  // GET_INV_DI_DATA: 读取寄存器8，1个开关量
+    {0x03, 0x13, 0x88, 0x00, 0x02},  // GET_INV_VERSION: 读取寄存器5000~5001，共2个版本号
+};
+
 
 
 u8 isTieta=0;
@@ -40,7 +53,8 @@ u8 *strVer=NULL;
 u8 *strCmd=NULL;
 
 u8 usart3ConnetTimeOut=0;
-
+u8 Next_flag=0;
+u8 tmpSend[8];  // 用于发送逆变器命令的缓冲区，长度8字节
 
 u32 updataflashaddr;
 s8 getInfodata(u8 *str)
@@ -406,6 +420,11 @@ void * DuleWithData(u8 *pdat,u16 *plen)
 				return psend;
 		}
 	}
+	else
+		{
+			psend= ModbusDulewithData(pdat, plen);
+			return psend;
+		}
 
 	return 0;
 }
@@ -524,5 +543,127 @@ void GetUseEnergy(void)
 	
 }
 
+void *DuleWithInverter(u8 *pdat, u16 *plen)
+{
+    u8 slaveAddr = pdat[0];      // 从机地址
+    u8 funcCode  = pdat[1];      // 功能码 (应为0x03)
+    u8 byteCount = pdat[2];      // 字节数 COUNT
+
+    // 数据起始索引 (跳过地址、功能码、字节数)
+    u8 dataStartIndex = 3;       // 第一个数据从pdat[3]开始
+    u8 Data_i = 0;
+    u16 Inverter_buf[8];         // 存放解析出的16位寄存器值
+
+    // 解析数据：将字节数组转换为16位寄存器值
+    for(u8 i = 0; i < (byteCount / 2); i++)
+    {
+        Inverter_buf[Data_i] = (pdat[dataStartIndex + (i * 2)] << 8) | pdat[dataStartIndex + (i * 2) + 1];
+        Data_i++;
+    }
+    Data_i = 0;
+
+    // 根据Next_flag解析不同的寄存器组
+    if(Next_flag == GET_INV_AI_DATA)  // 读取模拟量 (寄存器0~7)
+    {
+        inv.Vdc_in    = Inverter_buf[0];  // 直流输入电压 (0.1V) 
+        inv.Vac_in    = Inverter_buf[1];  // 交流输入电压 (0.1V)
+        inv.Freq_in   = Inverter_buf[2];  // 交流输入频率 (0.1Hz)
+        inv.Vac_out   = Inverter_buf[3];  // 交流输出电压 (0.1V)
+        inv.Iac_out   = Inverter_buf[4];  // 交流输出电流 (0.1A)
+        inv.P_out     = Inverter_buf[5];  // 输出功率 (0.1KW)
+        inv.Load_rate = Inverter_buf[6];  // 输出负载率 (0.1%)
+        inv.Temp      = Inverter_buf[7];  // 内部散热器温度 (0.1℃)
+    }
+    else if(Next_flag == GET_INV_DI_DATA)  // 读取开关量状态 (寄存器8)
+    {
+        inv.DI_status = Inverter_buf[0];  // 16位开关量状态
+
+        // 解析各个状态位
+        inv.PowerSupplyMode = (inv.DI_status >> 0) & 0x01;  // bit0: 主供方式
+        inv.WorkState       = (inv.DI_status >> 1) & 0x01;  // bit1: 工作状态
+        inv.LoadState       = (inv.DI_status >> 2) & 0x01;  // bit2: 负载状态
+        inv.Alarm_AC_Over   = (inv.DI_status >> 3) & 0x01;  // bit3: 交流输入过高告警
+        inv.Alarm_AC_Low    = (inv.DI_status >> 4) & 0x01;  // bit4: 交流输入过低告警
+        inv.Alarm_DC_Over   = (inv.DI_status >> 5) & 0x01;  // bit5: 直流输入过高告警
+        inv.Alarm_DC_Low    = (inv.DI_status >> 6) & 0x01;  // bit6: 直流输入过低告警
+        inv.Inv_State       = (inv.DI_status >> 7) & 0x01;  // bit7: 逆变器状态
+        inv.Inv_RunState    = (inv.DI_status >> 8) & 0x01;  // bit8: 逆变运行状态
+        inv.Alarm_Temp      = (inv.DI_status >> 9) & 0x01;  // bit9: 温度告警
+    }
+    else if(Next_flag == GET_INV_VERSION)  // 读取版本号 (寄存器5000~5001)
+    {
+        inv.VersionHigh = Inverter_buf[0];  // 高位版本
+        inv.VersionHigh  = Inverter_buf[1];  // 低位版本
+    }
+
+    return NULL;
+}
 
 
+// 发送逆变器读取命令
+// addr: 逆变器地址 (0x0 ~ 0x0F)
+// cmd: 命令索引 (对应InverterCmdPoing数组)
+void GetInverterCmd(u8 addr, u8 cmd)
+{
+    u16 tmp_crc = 0;
+
+    // 构建Modbus RTU帧
+    // 帧格式: [地址][功能码][起始地址高][起始地址低][数据个数高][数据个数低][CRC低][CRC高]
+    tmpSend[0] = addr;                    // 逆变器地址
+    tmpSend[1] = InverterCmdPoing[cmd][0]; // 功能码 (0x03)
+    tmpSend[2] = InverterCmdPoing[cmd][1]; // 起始地址高字节
+    tmpSend[3] = InverterCmdPoing[cmd][2]; // 起始地址低字节
+    tmpSend[4] = InverterCmdPoing[cmd][3]; // 数据个数高字节
+    tmpSend[5] = InverterCmdPoing[cmd][4]; // 数据个数低字节
+
+    // 计算CRC校验 (对前6个字节)
+    tmp_crc = count_CRC(tmpSend, 6);
+    tmpSend[6] = tmp_crc & 0x00ff;        // CRC低字节 (低位在前)
+    tmpSend[7] = tmp_crc >> 8;            // CRC高字节 (高位在后)
+
+    // 发送8字节的Modbus RTU命令
+    pusart3->SendDataEx(tmpSend, 8);
+}
+
+// 逆变器数据轮询函数
+void InvCmdPolling(void)
+{
+    static s8 addr = 0;   // 当前轮询的逆变器地址
+    static s8 cmd = 0;    // 当前轮询的命令索引
+
+    // 处理轮询命令
+    // 发送读取命令，根据Next_flag解析不同寄存器组的数据
+    GetInverterCmd(INVERT_ADDR, cmd);
+    Next_flag = cmd;  // 将命令索引作为Next_flag，用于解析函数判断
+
+		cmd++;
+		if(cmd >= sizeof(InverterCmdPoing) / sizeof(InverterCmdPoing[0]))
+		{
+				cmd = 0;
+		}
+    
+}
+
+u16 Inv_ReadReg(u16 regAddr)
+{
+    if (regAddr == MB_INV_WAR)
+    {
+        return inv.DI_status;
+    }
+    else if (regAddr >= MB_INV_AI_START && regAddr <= MB_INV_AI_END)
+    {
+        switch (regAddr - MB_INV_AI_START)  // offset 0~7
+        {
+            case 0:  return inv.Vdc_in;
+            case 1:  return inv.Vac_in;
+            case 2:  return inv.Freq_in;
+            case 3:  return inv.Vac_out;
+            case 4:  return inv.Iac_out;
+            case 5:  return inv.P_out;
+            case 6:  return inv.Load_rate;
+            case 7:  return inv.Temp;
+            default: return 0;
+        }
+    }
+    return 0;
+}

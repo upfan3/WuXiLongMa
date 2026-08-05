@@ -10,6 +10,8 @@ u32 MAlarm_Fan=0; //模块风扇告警
 u32 MAlarm_V_H=0; //模块过压告警
 u32 MAlarm_TempH=0;//模块过温告警
 u16 gVac[7]={0,0,0,0,0,0,0};
+
+u8 acOnlineTimer[3]={0xFF,0xFF,0xFF};
 extern u16 gsafedisV;
 extern u8 gmoduleInputLowV;
 CanRuleLn gCanRuleLn;
@@ -19,6 +21,7 @@ extern u32 reInitCount;
 extern u8 canReSetTimes;
 extern u8 canReSetMaxCount;
 
+extern u8 gSetCurrent;
 
 extern u32 gTotalOcrEnergy;
 extern u32 gDayOcrEnergy;
@@ -428,8 +431,10 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 												{
 													
 												     u16 *pvdat=((u16 *)pdatabase->GetDataAddr(CURRENT));
-													   u32 tmpdat=bswap_32(plndat->st_cmdData);
-													   pvdat[testaddr]=(u16)(tmpdat/10);
+													   s32 tmpdat=bswap_32(plndat->st_cmdData);
+													   
+													const u8 tmp = (gSetCurrent>100)? 100 : gSetCurrent;  
+													pvdat[testaddr] = (tmpdat>0) ? (u16)(tmpdat/10)+tmp:(u16)(tmpdat/10);
 													
 												}
 								
@@ -472,6 +477,8 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																		 if((u16)tmpdat<8000) 
 																				tmpdat=0;
 																			gVac[phaseaddr]=(u16)tmpdat;  //0 C 1A 2B
+																			acOnlineTimer[phaseaddr]=0xFF;
+																		 
 													      }
 																
 													}
@@ -560,7 +567,7 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																			 }
                                        else
 																			 {
-																			 
+																		   MAlarm_Fan=MAlarm_Fan&~(1u<<testaddr);	 
 																			 }
 	
 															         if((((tmpdat>>1)&0x01)!=0)||(((tmpdat>>3)&0x01)!=0)||(((tmpdat>>23)&0x01)!=0)||(((tmpdat>>26)&0x01)!=0))//过压告警
@@ -569,7 +576,7 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																			 }
                                        else
 																			 {
-																			 
+																	      MAlarm_V_H=MAlarm_V_H&~(1u<<testaddr);		 
 																			 }
 
 															         if((((tmpdat>>7)&0x01)!=0)||(((tmpdat>>9)&0x01)!=0)||(((tmpdat>>10)&0x01)!=0)||(((tmpdat>>14)&0x01)!=0)||(((tmpdat>>19)&0x01)!=0)||(((tmpdat>>21)&0x01)!=0))//过温告警
@@ -578,7 +585,7 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																			 }
                                        else
 																			 {
-																			 
+																          MAlarm_TempH=MAlarm_TempH&~(1u<<testaddr);			 
 																			 }																					 
 															pv8dat=((u8 *)pdatabase->GetDataAddr(LIMIT_CURR_STATUS));
 															         if(((tmpdat>>17)&0x03)!=0)//限流

@@ -98,6 +98,7 @@ void TIMER1_IRQHandler(void)
 										 Swtmr1_Callback(NULL);
 										 gtimeCount1s++;
 										 modelbusreqflag=1;
+											detectBatteryOnline();
 									 }
 							 
 							 

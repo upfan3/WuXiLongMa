@@ -35,6 +35,7 @@ void SetBranchBroadMenu(Screen *pCurrentScreen);
 void SetBranchParaMenu(Screen *pCurrentScreen);
 void SetBttCalibration(Screen *pCurrentScreen);
 void SetCalibrationBroadMenu(Screen *pCurrentScreen);
+void SetVoltest(Screen *pCurrentScreen);
 extern u8 setPeakKey0;
 extern u8 setPeakKey1;
 

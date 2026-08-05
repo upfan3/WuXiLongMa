@@ -105,11 +105,45 @@
 #define ALARM_RECORD_LEN 2000
 #define ENERGY_DATE_RECORD_LEN 48
 #define DIS_BATT_RECORD_LEN 10
-#define PARA_FLAG 0x6A6A
+#define PARA_FLAG 0x4545
 #define TURN_TIME 3600
 
 #define SOI        0x7E
 #define EOI        0x0D 
+
+#define ENVTEMP_TEMP_HIGH   0x0100 //环境温度高
+#define ENVTEMP_TEMP_LOW    0x0200 //环境温度低
+#define BATT_SOC_LOW        0x0800 //电池SOC低
+
+#define BATT_VOLT_DIFF_OVER 0x1000 //单体压差大
+
+#define BATT_TEMP_HIGH      0x2000 //电池温度高
+#define BATT_TEMP_LOW       0x4000 //电池温度低
+
+#define BATT_DHG_TEMP_HIGH  0x2000 //电池放电温度高
+#define BATT_DHG_TEMP_LOW   0x4000 //电池放电温度低
+#define BATT_CHG_TEMP_HIGH  0x0040 //电池充电温度高
+#define BATT_CHG_TEMP_LOW   0x0080 //电池放电温度低
+
+#define BATT_CELL_VOLT_HIGH 0x0001  //电池单体过压
+#define BATT_CELL_VOLT_LOW  0x0002  //电池单体欠压
+
+#define BATT_OVER_CHG       0x0010 //电池过充
+#define BATT_OVER_DHG       0x0020 //电池过放
+
+#define BATT_MOS_TEMP_HIGH       0x0400 //MOS温度高
+//、
+
+
+#define BATT_VOLT_HIGH      0x0004  //电池总体过压
+#define BATT_VOLT_LOW       0x0008  //电池总体欠压
+
+
+# define BATT_SHORT         0x8000 //电池短路
+#define BATT_CHG_MOS_BROKEN 0x00010000UL //电池充电MOS故障
+#define BATT_DHG_MOS_BROKEN 0x00020000UL //电池放电MOS故障
+
+#define BATT_COM_BROKEN   0x00040000UL //电池通信断开
                       
 
 #define cNew(p,t) p=(t *)pvPortMalloc(sizeof(t));\
@@ -121,7 +155,24 @@
 									 
 #define dNew(p,t,x,y) p=(t *)pvPortMalloc(sizeof(t));\
                   p->Init(x,y);
+									
+#define LI_BATTERY_NUM 6
 
+// ===================== Modbus RTU 独立寄存器缓存 =====================
+// 每电池 0x200 寄存器空间
+// 42H(遥测): 偏移 0x00 ~ 0x22, 35个寄存器
+// 44H(遥信): 偏移 0x40 ~ 0x61, 34个寄存器
+// 47H(遥调): 偏移 0x80 ~ 0x124, 165个寄存器
+
+#define MB_BATT_BASE    0x0120   // 电池寄存器数
+#define MB_42H      0x0000
+#define MB_44H      0x0040
+#define MB_47H      0x015E
+
+#define MB_INV_AI_START      0x0294
+#define MB_INV_AI_END      	 0x029B
+
+#define MB_INV_WAR 0x0046
 
 
 typedef struct
@@ -196,15 +247,15 @@ enum AlarmType
    ON_ARARM=0, 
   
    OUT_V, //输出电压 1
-	 BATT_I,//电池电流 2
+	 BATTSOC,//电池SOC
 	 IN_VA,  //A相电压 3
 	 IN_VB,  //B相电压 4
 	 IN_VC,  //C相电压 5
 	
 
-	 IN_IA,//A相电流   6
-	 IN_IB,//B相电流   7
-	 IN_IC,//C相电流   8
+	 IN_IA,//  输入电流   6
+	 BATT_COM,//电池通信   7
+	 BATT_CELL_VOLT,//电池单体电压   8
 	
 	 FRQ,//交流频率    9
 	
@@ -214,13 +265,13 @@ enum AlarmType
 	 OWR_PHC,//C相缺相 12
 	 
 	
-	 USER_BREAK,//分路熔丝  13
+	 USER_BREAK,//分路熔丝  13	
 	 USER_DOWN, //分路下电  14
 	 MODULE,   //模块       15
 	 
 
    BATT_TEMP,//电池温度   16
-   MONITOR_BRANCH,//本地分路  17
+   MONITOR_BRANCH,  //本地分路  17
 	 
 	 BATTDOWN_ALARM,//电池下电   18
 	 BATTSUPPLY_ALARM,//电池供电 19
@@ -232,7 +283,7 @@ enum AlarmType
 	 SMOKE,//烟雾               22  //27
 	 SPD,//防雷                 23  //20
 	 FAN,//风机                 24
-	 AC,//空调                  25  //23
+	 ENVTEMP,//环境温度                  25  //23
 	 ACINPUT,//市电输入         26  //21
 	 OILINPUT,//油机输入        27  //22
 	 SPDSW,   //防雷开关        28  //19
@@ -265,6 +316,234 @@ enum{
 	UPDATE_ERR
 };
 
+// 逆变器数据结构体
+typedef struct {
+    // 模拟量 (AI) - 只读
+    u16 Vdc_in;         // 直流输入电压 (单位: 0.1V)
+    u16 Vac_in;         // 交流输入电压 (单位: 0.1V)
+    u16 Freq_in;        // 交流输入频率 (单位: 0.1Hz)
+    u16 Vac_out;        // 交流输出电压 (单位: 0.1V)
+    u16 Iac_out;        // 交流输出电流 (单位: 0.1A)
+    u16 P_out;          // 输出功率 (单位: 0.1KW)
+    u16 Load_rate;      // 输出负载率 (单位: 0.1%)
+    u16 Temp;           // 内部散热器温度 (单位: 0.1℃)
+
+    // 开关量 (DI) - 只读，从寄存器地址8读取
+    u16 DI_status;      // 16位开关量状态寄存器
+
+    // 从DI_status中解析出的状态位
+    u8 PowerSupplyMode;  // 主供方式: 1=AC主供, 0=DC主供
+    u8 WorkState;        // 工作状态: 1=旁路输出, 0=逆变输出
+    u8 LoadState;        // 负载状态: 1=告警, 0=正常
+    u8 Alarm_AC_Over;    // 交流输入过高告警: 1=告警
+    u8 Alarm_AC_Low;     // 交流输入过低告警: 1=告警
+    u8 Alarm_DC_Over;    // 直流输入过高告警: 1=告警
+    u8 Alarm_DC_Low;     // 直流输入过低告警: 1=告警
+    u8 Inv_State;        // 逆变器状态: 1=告警
+    u8 Inv_RunState;     // 逆变运行状态: 1=关闭, 0=开启
+    u8 Alarm_Temp;       // 内部散热器温度告警: 1=告警
+		
+    // 版本号
+    u16 VersionHigh;     // 版本号高位 (寄存器5000)
+    u16 VersionLow;      // 版本号低位 (寄存器5001)
+		
+} Inverter_t;
+
+// 定义读取逆变器时使用的Next_flag枚举
+typedef enum {
+    GET_INV_AI_DATA    = 0,  // 读取模拟量 (寄存器0~7)
+    GET_INV_DI_DATA    = 1,  // 读取开关量 (寄存器8)
+    GET_INV_VERSION    = 2,  // 读取版本号 (寄存器5000~5001)
+} Inverter_NextFlag_t;
+
+#pragma pack(1)  // 声明结构体不进行内存对齐
+typedef struct {
+    // 第一部分遥测量
+    u8 dataFlag;                      // DATA_FLAG，1字节
+    u8 packGroupPosition;             // 上位机需要获取的PACK组位置，1字节
+    u8 cellCount;                     // M（单体电池数量，固定为16），1字节
+    u16 cellVoltage[16];              // 单体电池1~16电压，每个2字节
+    u8 coreTempCount;                 // N（电芯温度数量，固定为4），1字节
+    
+    // 第二部分遥测量
+    u16 coreTemp[4];                  // 电芯温度1~4数据，每个2字节
+    u16 ambientTemp;                  // 环境温度数据，2字节
+    u16 mosTemp;                      // MOS温度数据，2字节
+    u16 batteryCurrent;               // 电池电流数据，2字节
+    u16 batteryTotalVoltage;          // 电池总压数据，2字节
+    u16 batteryRemainingCapacity;     // 电池剩余容量，2字节
+    u16 batteryTotalCapacity;         // 电池总容量，2字节
+    u16 batteryCycleCount;            // 电池循环次数，2字节
+    u8 customTelemetryCount;          // 自定义遥测量数量P，1字节
+    u16 soc;                          // 电池组荷电状态（SOC），2字节
+    u16 soh;                          // 电池组健康状态（SOH），2字节
+    u16 reserved;                     // 预留今后扩展，2字节
+} TelemetryDataStruct;
+#pragma pack()
+
+#pragma pack(1)
+typedef struct {
+    // 第一部分：遥信量基础信息
+    u8 dataFlag;                      // 序号1: DATA_FLAG，1字节
+    u8 packGroupPosition;             // 序号2: 上位机需要获取的PACK组位置，1字节
+    u8 cellCount;                     // 序号3: M（单体电池数量，固定为16），1字节
+    u8 cellVoltageAlarm[16];          // 序号4~19: 单体电池1~16电压告警状态，每个1字节
+    u8 coreTempCount;                 // 序号20: N（温度数量，固定为4），1字节
+
+    // 第二部分：遥信量告警状态
+    u8 coreTempAlarm[4];              // 序号21~24: 电芯温度1~4告警状态，每个1字节
+    u8 ambientTempAlarm;              // 序号25: 环境温度告警状态，1字节
+    u8 mosTempAlarm;                  // 序号26: MOS温度告警状态，1字节
+    u8 chargeDischargeCurrentAlarm;   // 序号27: 充放电流告警状态，1字节
+    u8 totalVoltageAlarm;             // 序号28: 电池总压告警状态，1字节
+    u8 customAlarmCount;              // 序号29: 自定义告警量数量，1字节
+
+    // 第三部分：事件代码
+    u8 balanceEventCode;              // 序号30: 均衡事件代码，1字节
+    u8 voltageEventCode;              // 序号31: 电压事件代码，1字节
+    u16 temperatureEventCode;         // 序号32~33: 温度事件代码，2字节
+    u8 currentEventCode;              // 序号34: 电流事件代码，1字节
+
+    // 第四部分：状态代码
+    u8 socAlarm;                      // 序号35: 荷电状态(SOC)告警，1字节
+    u8 fetStatusCode;                 // 序号36: FET状态代码，1字节
+    u8 systemStatusCode;              // 序号37: 系统状态代码，1字节
+    u32 balanceStatusCode;            // 序号38~41: 均衡状态代码，4字节
+    u8 reserved;                      // 序号42: 预留今后扩展，1字节（假设仅1字节）
+
+} TelemetrySignalStruct;
+#pragma pack()
+
+#pragma pack(1)
+typedef struct {
+    // ==================== 1. 基础信息 ====================
+    u8  packGroupPosition;              // 序号1: 上位机需要获取的PACK组位置，1字节
+
+    // ==================== 2. 单体电压参数（序号2~9、10）====================
+    // 注意：序号2~8为7个u16，序号9为u8，序号10为u16
+    // 当前偏移：packGroupPosition占1字节 → 下一个字段cellHighVoltageAlarm起始于偏移1（奇数）
+    // 无填充，直接排
+    u16 cellHighVoltageAlarm;           // 序号2: 单体高压告警参数，2字节，起始偏移1（奇数）
+    u16 cellHighVoltageRecover;         // 序号3: 单体高压恢复参数，2字节，起始偏移3（奇数）
+    u16 cellLowVoltageRecover;          // 序号4: 单体低压恢复参数，2字节，起始偏移5（奇数）
+    u16 cellLowVoltageAlarm;            // 序号5: 单体低压告警参数，2字节，起始偏移7（奇数）
+    u16 cellOverVoltageProtect;         // 序号6: 单体过压保护参数，2字节，起始偏移9（奇数）
+    u16 cellOverVoltageRecover;         // 序号7: 单体过压恢复参数，2字节，起始偏移11（奇数）
+    u16 cellUnderVoltageRecover;        // 序号8: 单体欠压恢复参数，2字节，起始偏移13（奇数）
+    u8  customParamCount;               // 序号9: 自定义参数数量(M=64)，1字节，起始偏移15（奇数）
+    u16 cellUnderVoltageProtect;        // 序号10: 单体欠压保护参数，2字节，起始偏移16（偶数）← 自动对齐？不，packed模式下为16，实际是奇数15后直接跟16，所以u16起始于16（偶数），没问题
+
+    // ==================== 3. 压差参数（序号11~12）====================
+    u16 cellFailVoltageDiff;            // 序号11: 单体失效压差参数，2字节，起始偏移18（偶数）
+    u16 failRecoverVoltageDiff;         // 序号12: 失效恢复压差参数，2字节，起始偏移20（偶数）
+
+    // ==================== 4. 总压参数（序号13~21）====================
+    u16 totalHighVoltageAlarm;          // 序号13: 总压高压告警参数，2字节，起始偏移22（偶数）
+    u16 totalHighVoltageRecover;        // 序号14: 总压高压恢复参数，2字节，起始偏移24（偶数）
+    u16 totalLowVoltageRecover;         // 序号15: 总压低压恢复参数，2字节，起始偏移26（偶数）
+    u16 totalLowVoltageAlarm;           // 序号16: 总压低压告警参数，2字节，起始偏移28（偶数）
+    u16 totalOverVoltageProtect;        // 序号17: 总压过压保护参数，2字节，起始偏移30（偶数）
+    u16 totalOverVoltageRecover;        // 序号18: 总压过压恢复参数，2字节，起始偏移32（偶数）
+    u16 totalUnderVoltageRecover;       // 序号19: 总压欠压恢复参数，2字节，起始偏移34（偶数）
+    u16 totalUnderVoltageProtect;       // 序号20: 总压欠压保护参数，2字节，起始偏移36（偶数）
+    u16 seriesCellCount;                // 序号21: 串联电池节数参数，2字节，起始偏移38（偶数）
+
+    // ==================== 5. 充电温度参数（序号22~29）====================
+    u16 chargeHighTempAlarm;            // 序号22: 充电高温告警参数，2字节，起始偏移40（偶数）
+    u16 chargeHighTempRecover;          // 序号23: 充电高温恢复参数，2字节，起始偏移42（偶数）
+    u16 chargeLowTempRecover;           // 序号24: 充电低温恢复参数，2字节，起始偏移44（偶数）
+    u16 chargeLowTempAlarm;             // 序号25: 充电低温告警参数，2字节，起始偏移46（偶数）
+    u16 chargeOverTempProtect;          // 序号26: 充电过温保护参数，2字节，起始偏移48（偶数）
+    u16 chargeOverTempRecover;          // 序号27: 充电过温恢复参数，2字节，起始偏移50（偶数）
+    u16 chargeUnderTempRecover;         // 序号28: 充电欠温恢复参数，2字节，起始偏移52（偶数）
+    u16 chargeUnderTempProtect;         // 序号29: 充电欠温保护参数，2字节，起始偏移54（偶数）
+
+    // ==================== 6. 放电温度参数（序号30~37）====================
+    u16 dischargeHighTempAlarm;         // 序号30: 放电高温告警参数，2字节，起始偏移56（偶数）
+    u16 dischargeHighTempRecover;       // 序号31: 放电高温恢复参数，2字节，起始偏移58（偶数）
+    u16 dischargeLowTempRecover;        // 序号32: 放电低温恢复参数，2字节，起始偏移60（偶数）
+    u16 dischargeLowTempAlarm;          // 序号33: 放电低温告警参数，2字节，起始偏移62（偶数）
+    u16 dischargeOverTempProtect;       // 序号34: 放电过温保护参数，2字节，起始偏移64（偶数）
+    u16 dischargeOverTempRecover;       // 序号35: 放电过温恢复参数，2字节，起始偏移66（偶数）
+    u16 dischargeUnderTempRecover;      // 序号36: 放电欠温恢复参数，2字节，起始偏移68（偶数）
+    u16 dischargeUnderTempProtect;      // 序号37: 放电欠温保护参数，2字节，起始偏移70（偶数）
+
+    // ==================== 7. 电芯加热参数（序号38~39）====================
+    u16 cellHeatStart;                  // 序号38: 电芯加热开启参数，2字节，起始偏移72（偶数）
+    u16 cellHeatStop;                   // 序号39: 电芯加热停止参数，2字节，起始偏移74（偶数）
+
+    // ==================== 8. 环境温度参数（序号40~46）====================
+    u16 ambientHighTempAlarm;           // 序号40: 环境高温告警参数，2字节，起始偏移76（偶数）
+    u16 ambientLowTempAlarm;            // 序号41: 环境低温告警参数，2字节，起始偏移78（偶数）
+    u16 ambientOverTempProtect;         // 序号42: 环境过温保护参数，2字节，起始偏移80（偶数）
+    u16 ambientOverTempRecover;         // 序号43: 环境过温恢复参数，2字节，起始偏移82（偶数）
+    u16 ambientUnderTempRecover;        // 序号44: 环境欠温恢复参数，2字节，起始偏移84（偶数）
+    u16 ambientUnderTempProtect;        // 序号45: 环境欠温保护参数，2字节，起始偏移86（偶数）
+    u16 powerOverTempProtect;           // 序号46: 功率过温保护参数，2字节，起始偏移88（偶数）
+
+    // ==================== 9. 功率温度参数（序号47）====================
+    u16 powerOverTempRecover;           // 序号47: 功率过温恢复参数，2字节，起始偏移90（偶数）
+
+    // ==================== 10. 充电电流参数（序号48~55）====================
+    u16 chargeOverCurrentAlarm;         // 序号48: 充电过流告警参数，2字节，起始偏移92（偶数）
+    u16 chargeOverCurrentRecover;       // 序号49: 充电过流恢复参数，2字节，起始偏移94（偶数）
+    u16 dischargeOverCurrentRecover;    // 序号50: 放电过流恢复参数，2字节，起始偏移96（偶数）
+    u16 dischargeOverCurrentAlarm;      // 序号51: 放电过流告警参数，2字节，起始偏移98（偶数）
+    u16 chargeOverCurrentProtect;       // 序号52: 充电过流保护参数，2字节，起始偏移100（偶数）
+    u16 chargeOverCurrentDelay;         // 序号53: 充电过流延时参数，2字节，起始偏移102（偶数）
+    u16 dischargeOverCurrentProtect;    // 序号54: 放电过流保护参数，2字节，起始偏移104（偶数）
+    u16 dischargeOverCurrentDelay;      // 序号55: 放电过流延时参数，2字节，起始偏移106（偶数）
+
+    // ==================== 11. 二级过流与短路参数（序号56~62）====================
+    u16 secondLevelOverCurrentProtect;  // 序号56: 二级过流保护参数，2字节，起始偏移108（偶数）
+    u16 secondLevelOverCurrentDelay;    // 序号57: 二级过流延时参数，2字节，起始偏移110（偶数）
+    u16 outputShortProtect;             // 序号58: 输出短路保护参数，2字节，起始偏移112（偶数）
+    u16 outputShortDelay;               // 序号59: 输出短路延时参数，2字节，起始偏移114（偶数）
+    u16 overCurrentRecoverDelay;        // 序号60: 过流恢复延时参数，2字节，起始偏移116（偶数）
+    u16 overCurrentLockCount;           // 序号61: 过流锁定次数参数，2字节，起始偏移118（偶数）
+    u16 chargeCurrentLimit;             // 序号62: 充电限流设置参数，2字节，起始偏移120（偶数）
+
+    // ==================== 12. 容量与SOC参数（序号63~67）====================
+    u16 batteryRatedCapacity;           // 序号63: 电池额定容量参数，2字节，起始偏移122（偶数）
+    u16 batteryRemainingCapacityAh;     // 序号64: 电池剩余容量(Ah)参数，2字节，起始偏移124（偶数）
+    u16 socAlarmParam;                  // 序号65: 荷电状态(SOC)告警参数，2字节，起始偏移126（偶数）
+    u16 chargeRecoverCapacity;          // 序号66: 充电恢复容量参数，2字节，起始偏移128（偶数）
+    u16 standbySleepTimer;              // 序号67: 待机休眠定时参数，2字节，起始偏移130（偶数）
+
+    // ==================== 13. 均衡参数（序号68~73）====================
+    u16 balanceHighTempForbid;          // 序号68: 均衡高温禁止参数，2字节，起始偏移132（偶数）
+    u16 balanceLowTempForbid;           // 序号69: 均衡低温禁止参数，2字节，起始偏移134（偶数）
+    u16 staticBalanceTimer;             // 序号70: 静态均衡定时参数，2字节，起始偏移136（偶数）
+    u16 balanceStartVoltage;            // 序号71: 均衡开启电压参数，2字节，起始偏移138（偶数）
+    u16 balanceStartVoltageDiff;        // 序号72: 均衡开启压差参数，2字节，起始偏移140（偶数）
+    u16 balanceEndVoltageDiff;          // 序号73: 均衡结束压差参数，2字节，起始偏移142（偶数）
+
+    // ==================== 14. 功能开关参数（序号74~81）====================
+    u8  voltageFunctionSwitch;          // 序号74: 电压功能开关参数，1字节，起始偏移144（偶数）
+    u8  _reserved1;                     // 填充1字节，使temperatureFunctionSwitch起始于偶数偏移146
+    u16 temperatureFunctionSwitch;      // 序号75: 温度功能开关参数，2字节，起始偏移146（偶数）
+    u8  currentFunctionSwitch;          // 序号76: 电流功能开关参数，1字节，起始偏移148（偶数）
+    u8  _reserved2;                     // 填充1字节，使后续字段偏移对齐
+    u8  capacityFunctionSwitch;         // 序号77: 容量及其它功能开关参数，1字节，起始偏移150（偶数）
+    u8  _reserved3;                     // 填充1字节
+    u8  balanceFunctionSwitch;          // 序号78: 均衡功能开关参数，1字节，起始偏移152（偶数）
+    u8  _reserved4;                     // 填充1字节
+    u8  indicatorFunctionSwitch;        // 序号79: 指示功能开关参数，1字节，起始偏移154（偶数）
+    u8  _reserved5;                     // 填充1字节，使otherParam数组起始于偶数偏移156
+    u8  otherParam[10];                 // 序号80: 其它参数(保护板型号)，10字节，起始偏移156（偶数）
+    u16 customSwitchCount;              // 序号81: 自定义开关数量参数(N=17)，2字节，起始偏移166（偶数）
+
+} TelemetryAdjustStruct;
+#pragma pack()
+
+typedef enum
+{
+	NO_ALARM = 0,
+	LOW_ALARM = 1,
+	HIGH_ALARM = 2,
+	OTHER_ALARM = 0x0F
+} AlarmStatus;
+
 enum AlarmBehavior
 {
 	   NO=0,//正常
@@ -276,8 +555,13 @@ enum AlarmBehavior
 	   BROKEN,//故障
 	   COMM_BROKEN,//通信故障
 	   STOP_SUPPLY,//到期
-	   RECOVER_SUPPLY, //恢复
+	   OVER_LOAD,//RECOVER_SUPPLY, //恢复
 	   LOW_VOLT,//低压
+	   FLASH_BROKEN,
+	   SHORT,    //短路
+	   OVER_DHG, //过放
+	   OVER_CHG, //过充
+	   VOLT_DIFF_OVER,//电压差大
 	   MAX_BEH
 };
 
@@ -349,6 +633,45 @@ typedef struct
 
 	
 }Alarmbit;	
+
+typedef struct
+{
+	u16 Vbus;				//总线电压
+	u16 Vbat;				//电池电压
+	s16 Ibat;				//电池电流
+	s16 Ibus;       //总线电流
+	u16 B_SOC;
+	u16 B_SOH;
+	u16 B_capacity;		//电池额定容量
+	u16 Cell_Num;			//电池芯数量
+	u8 B_Status;			//电池充放电状态
+//	u8 short_protect;	//短路保护告警
+//	u8 over_Vprotect;	//过压保护告警
+//	u8 over_Charge;		//过充告警
+//	u8 over_shoot;		//过放告警
+//	u8 over_Tcharge;	//电池充电过温告警
+	u8 Nexttime;
+	u8 WorkMode; //工作模式
+	u16 Set_BattV;		//放电电池电压设定值
+	u16 Set_BattA;		//放电电池电流百分比
+	u16 MOS_Charg;						//充电回路控制
+	u16 MOS_DisCharg;						//放电回路控制
+	u16 Set_Batt_ChargA;	//充电电流设定值
+	u16 Last_Time;	//剩余时间
+	
+	u16 CellV[16] ;//单体电压
+	u16 CellVMax;   //单体电压最大值
+	u16 CellVMin;   //单体电压最小值
+	u16 CellTemp[16]; //单体温度
+	u16 CellTempMax;  //单体温度最大值 
+	u16 CellTempMin;  //单体温度最小值 
+	u16 SW_version;
+	u16 HW_version;
+	u32 DisCap;
+	u16 BattWarning;
+	u16 prBattWarning;
+	u16 remainCap;
+}Battery;
 
 
 #pragma pack(push)
@@ -472,6 +795,7 @@ extern CanPort * pcan1;//CAN接口对象实例化
 extern CanPort * pcan2;//CAN接口对象实例化
 extern CanRuleLn* pcanruleln;
 //extern UsartPort gcom4;    //COM接口对象实例化
+extern UsartPort *pusartBatt;
 extern UsartPort *pusart4;
 extern UsartPort *pusart3;
 extern UsartPort *pusart1;
@@ -517,10 +841,29 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen);
 void * DuleWithBranch(u8 *pdat,u8 *psend);
 void reSetBranch(void);
 void GetUseEnergy(void);
-
+void *DuleWithInverter(u8 *pdat, u16 *plen);
 
 void TIM1_Init(void);
 //void TIM0_Init(void);
+
+
+void calculateTotalData(void);
+void *DuleWithDataBatteryCommon(u8 *pdat,u16 *plen);
+void parseBatteryData(u16 cycleFrameNumber, u8 address,u8* hexFrame,u16 hexDataLength);
+void BattCmdPollingCommon(bool flag);
+s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info);
+void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDataLength);
+void DuleWithBatt(u8 *pdat, u16 *plen);
+
+void Update_BattData(Screen *pCurrentScreen);
+void detcetBattData(void);
+void detectBatteryOnline(void);
+void SetBattWarning(void);
+u16 ModbusRTU_HandleFrame(u8* recv, u16 recvLen, u8* send);
+u16 count_CRC(u8*addr,int num);
+void InvCmdPolling(void);
+u16 Inv_ReadReg(u16 regAddr);
+void InvData(Screen *pCurrentScreen);
 
 //任务函数
 void CAN_Task(void * pvParameters); 	//CAN接口任务		
@@ -756,11 +1099,12 @@ extern u8 setbranchflag;
 extern u16 Yout[7];
 extern u16 adData[5][11];
 
+extern u8 acOnlineTimer[3];
+
 //操作 
+extern Battery batt[LI_BATTERY_NUM];
+extern u8 battID[2];
 
-
-
-
-
+extern Inverter_t inv;
 
 #endif
