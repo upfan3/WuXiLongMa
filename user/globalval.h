@@ -165,9 +165,8 @@
 // 47H(遥调): 偏移 0x80 ~ 0x124, 165个寄存器
 
 #define MB_BATT_BASE    0x0120   // 电池寄存器数
-#define MB_42H      0x0000
-#define MB_44H      0x0040
-#define MB_47H      0x015E
+#define BATT_INBUT_BASE      0x0049 //电池模拟数据偏移量
+#define BATT_PARA_BASE      BATT_INBUT_BASE+0x0023 //电池模拟数据和参数一数据偏移量
 
 #define MB_INV_AI_START      0x0294
 #define MB_INV_AI_END      	 0x029B
@@ -854,6 +853,7 @@ void BattCmdPollingCommon(bool flag);
 s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info);
 void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDataLength);
 void DuleWithBatt(u8 *pdat, u16 *plen);
+void BatModbusCmdPolling(void);
 
 void Update_BattData(Screen *pCurrentScreen);
 void detcetBattData(void);
@@ -1106,5 +1106,6 @@ extern Battery batt[LI_BATTERY_NUM];
 extern u8 battID[2];
 
 extern Inverter_t inv;
+extern u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
 
 #endif

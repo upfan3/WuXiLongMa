@@ -971,7 +971,7 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 	
 	parseBatteryData(cycleFrameNumber, address, hexFrame, hexDataLength);
 	
-	Batt_Modbus_RTU(cycleFrameNumber, address, hexFrame, hexDataLength);
+//	Batt_Modbus_RTU(cycleFrameNumber, address, hexFrame, hexDataLength);
 	
 	cycleFrameNumber = 0;
 }
@@ -981,13 +981,13 @@ const u8 BattModbusCmdPoing[][5] =
    {0x03, 0x00, 0x32, 0x00, 0x24},  // 告警延时 + 告警恢复延时（0x0032~0x0055，共36个寄存器）
    {0x03, 0x00, 0x5A, 0x00, 0x64},  // （0x005A~0x00BD，共100个寄存器）
    {0x03, 0x00, 0xCD, 0x00, 0x07},  // 均衡/其他参数（0x00CD~0x00D3，共7个寄存器）
-   {0x11, 0x00, 0x00, 0x00, 0x00},  // GET_BAT_PRODUCT_INFO: 读产品信息（无地址参数）
-	 {0x46, 0x07, 0xCF, 0x00, 0x01},//  读取历史记录（需要指定记录索引，此处以第1条为例）
+//	 {0x46, 0x07, 0xCF, 0x00, 0x01},//  读取历史记录（需要指定记录索引，此处以第1条为例）
 };
 
-static u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
+u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
 static u8  gModbusSlaveAddr = 1;
 u8 battSend[8]= {0};
+u8 BattNextFlag = 0;
 void GetBattCmd(u8 addr, u8 cmd)
 {
     u16 tmp_crc = 0;
@@ -1010,323 +1010,356 @@ void GetBattCmd(u8 addr, u8 cmd)
     pusartBatt->SendDataEx(battSend, 8);
 }
 
+void BatModbusCmdPolling(void)
+{
+    static u8 battAddr = BATTERY_START_ADDR;  // 电池地址 1~6
+    static u8 cmd = 0;                         // 命令索引 0~5
+    u8 cmdMaxNum = sizeof(BattModbusCmdPoing) / sizeof(BattModbusCmdPoing[0]);
+
+    GetBattCmd(battAddr, cmd);   // 发送Modbus RTU命令
+    BattNextFlag = cmd;          // 记录当前命令，DuleWithBatt接收时使用
+
+    cmd++;
+    if(cmd >= cmdMaxNum)
+    {
+        cmd = 0;
+        battAddr++;
+        if(battAddr > LI_BATTERY_NUM)   // 6个电池轮完一圈，回到第1个
+        {
+            battAddr = BATTERY_START_ADDR;
+        }
+    }
+}
+
 void DuleWithBatt(u8 *pdat, u16 *plen)
 {
-    u8 slaveAddr = pdat[0];      // 从机地址
-    u8 funcCode  = pdat[1];      // 功能码 (应为0x03)
-    u8 byteCount = pdat[2];      // 字节数 COUNT
+    u8 slaveAddr = pdat[0];      // 从机地址 (1~6，对应6个电池)
+    u8 funcCode  = pdat[1];      // 功能码
+    u8 byteCount = pdat[2];      // 数据字节数
 
-    // 数据起始索引 (跳过地址、功能码、字节数)
-    u8 dataStartIndex = 3;       // 第一个数据从pdat[3]开始
-    u8 Data_i = 0;
-    u16 Inverter_buf[8];         // 存放解析出的16位寄存器值
-
-    // 解析数据：将字节数组转换为16位寄存器值
-    for(u8 i = 0; i < (byteCount / 2); i++)
-    {
-        gModbusReg[Data_i] = (pdat[dataStartIndex + (i * 2)] << 8) | pdat[dataStartIndex + (i * 2) + 1];
-        Data_i++;
-    }
-    Data_i = 0;
-		
-		
-		
-}
-
-
-
-
-void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDataLength)
-{
-    if (address < 1 || address > LI_BATTERY_NUM || hexDataLength == 0)
+    // 地址有效性检查
+    if (slaveAddr < 1 || slaveAddr > LI_BATTERY_NUM)
         return;
 
-    u16* pReg = &gModbusReg[(address - 1) * MB_BATT_BASE];
-	
-	if(cycleFrameNumber == 0x4A42)
-	{
-		TelemetryDataStruct* battData = (TelemetryDataStruct*)hexFrame;
-		
-        pReg[MB_42H + 0x00] = (u16)battData->dataFlag;
-        pReg[MB_42H + 0x01] = (u16)battData->packGroupPosition;
-        pReg[MB_42H + 0x02] = (u16)battData->cellCount;
+    // 只处理0x03（读保持寄存器）应答
+    if (funcCode != 0x03)
+        return;
 
-        for (u8 i = 0; i < 16; i++)
-            pReg[MB_42H + 0x03 + i] = swapTwoBytes(battData->cellVoltage[i]);
+    // 计算该电池在 gModbusReg 中的基地址
+    // 6个电池，每个占 MB_BATT_BASE(0x120) 个寄存器空间
+    u16 baseAddr = (slaveAddr - 1) * MB_BATT_BASE;
+    
+    //获取本次应答的起始寄存器地址
+    u16 startReg = (BattModbusCmdPoing[BattNextFlag][1] << 8) 
+                 | BattModbusCmdPoing[BattNextFlag][2];
+    
+    u8 dataStartIndex = 3;   // 数据从 pdat[3] 开始（地址+功能码+字节数=3字节头）
 
-        pReg[MB_42H + 0x13] = (u16)battData->coreTempCount;
-
-        for (u8 i = 0; i < 4; i++)
-            pReg[MB_42H + 0x14 + i] = swapTwoBytes(battData->coreTemp[i]);
-
-        pReg[MB_42H + 0x18] = swapTwoBytes(battData->ambientTemp);
-        pReg[MB_42H + 0x19] = swapTwoBytes(battData->mosTemp);
-        pReg[MB_42H + 0x1A] = swapTwoBytes(battData->batteryCurrent);
-        pReg[MB_42H + 0x1B] = swapTwoBytes(battData->batteryTotalVoltage);
-        pReg[MB_42H + 0x1C] = swapTwoBytes(battData->batteryRemainingCapacity);
-        pReg[MB_42H + 0x1D] = swapTwoBytes(battData->batteryTotalCapacity);
-        pReg[MB_42H + 0x1E] = swapTwoBytes(battData->batteryCycleCount);
-        pReg[MB_42H + 0x1F] = (u16)battData->customTelemetryCount;
-        pReg[MB_42H + 0x20] = swapTwoBytes(battData->soc);
-        pReg[MB_42H + 0x21] = swapTwoBytes(battData->soh);
-        pReg[MB_42H + 0x22] = swapTwoBytes(battData->reserved);
-		
-	}
-    // ==================== 44H: 遥信 (34字节) ====================
-    else if (cycleFrameNumber == 0x4A44) 
-			 {
-        TelemetrySignalStruct* battWarn = (TelemetrySignalStruct*)hexFrame;
-
-        pReg[MB_44H + 0x00] = (u16)battWarn->dataFlag;
-        pReg[MB_44H + 0x01] = (u16)battWarn->packGroupPosition;
-        pReg[MB_44H + 0x02] = (u16)battWarn->cellCount;
-			
-        for (u8 i = 0; i < 16; i++)
-				{
-            pReg[MB_44H + 0x03 + i] = (u16)battWarn->cellVoltageAlarm[i];
-				}
-				
-        pReg[MB_44H + 0x13] = (u16)battWarn->coreTempCount;
-				
-        for (u8 i = 0; i < 4; i++)
-
-				{
-            pReg[MB_44H + 0x14 + i] = (u16)battWarn->coreTempAlarm[i];
-				}
-
-        pReg[MB_44H + 0x18] = (u16)battWarn->ambientTempAlarm;
-        pReg[MB_44H + 0x19] = (u16)battWarn->mosTempAlarm;
-        pReg[MB_44H + 0x1A] = (u16)battWarn->chargeDischargeCurrentAlarm;
-        pReg[MB_44H + 0x1B] = (u16)battWarn->totalVoltageAlarm;
-        pReg[MB_44H + 0x1C] = (u16)battWarn->customAlarmCount;
-        pReg[MB_44H + 0x1D] = (u16)battWarn->balanceEventCode;
-        pReg[MB_44H + 0x1E] = (u16)battWarn->voltageEventCode;
-        pReg[MB_44H + 0x1F] = swapTwoBytes(battWarn->temperatureEventCode);
-        pReg[MB_44H + 0x20] = (u16)battWarn->currentEventCode;
-        pReg[MB_44H + 0x21] = (u16)battWarn->socAlarm;
-        pReg[MB_44H + 0x22] = (u16)battWarn->fetStatusCode;
-        pReg[MB_44H + 0x23] = (u16)battWarn->systemStatusCode;
-        pReg[MB_44H + 0x24] = (u16)(battWarn->balanceStatusCode & 0xFFFF);
-        pReg[MB_44H + 0x25] = (u16)((battWarn->balanceStatusCode >> 16) & 0xFFFF);
-        pReg[MB_44H + 0x26] = (u16)battWarn->reserved;
+    // 字节流 → 16位寄存器值，写入 gModbusReg 对应位置
+    for(u8 i = 0; i < (byteCount / 2); i++)
+    {
+        gModbusReg[baseAddr + startReg + i] = 
+            (pdat[dataStartIndex + (i * 2)] << 8) | pdat[dataStartIndex + (i * 2) + 1];
     }
-
-    // ==================== 47H: 遥调 (179字节 INFO) ====================
-    else if (cycleFrameNumber == 0x4A47) {
-        u16 p = 0;  // hexFrame 字节偏移
-
-        // 电池组信息
-        pReg[MB_47H + 0x00] = (u16)hexFrame[p++];                    // packGroupPosition u8
-        // 单体电压参数 (8个u16)
-        pReg[MB_47H + 0x01] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHighVoltageAlarm
-        pReg[MB_47H + 0x02] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHighVoltageRecover
-        pReg[MB_47H + 0x03] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellLowVoltageRecover
-        pReg[MB_47H + 0x04] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellLowVoltageAlarm
-        pReg[MB_47H + 0x05] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellOverVoltageProtect
-        pReg[MB_47H + 0x06] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellOverVoltageRecover
-        pReg[MB_47H + 0x07] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellUnderVoltageRecover
-        pReg[MB_47H + 0x08] = (u16)hexFrame[p++];                    // customParamCount u8 (64)
-        pReg[MB_47H + 0x09] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellUnderVoltageProtect
-
-        // 压差参数 (2个u16)
-        pReg[MB_47H + 0x0A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellFailVoltageDiff
-        pReg[MB_47H + 0x0B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // failRecoverVoltageDiff
-
-        // 总压参数 (9个u16)  偏移 0x0C ~ 0x14
-        pReg[MB_47H + 0x0C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalHighVoltageAlarm
-        pReg[MB_47H + 0x0D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalHighVoltageRecover
-        pReg[MB_47H + 0x0E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalLowVoltageRecover
-        pReg[MB_47H + 0x0F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalLowVoltageAlarm
-        pReg[MB_47H + 0x10] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalOverVoltageProtect
-        pReg[MB_47H + 0x11] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalOverVoltageRecover
-        pReg[MB_47H + 0x12] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalUnderVoltageRecover
-        pReg[MB_47H + 0x13] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalUnderVoltageProtect
-        pReg[MB_47H + 0x14] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // seriesCellCount
-
-        // 充电温度参数 (8个u16)  偏移 0x15 ~ 0x1C
-        pReg[MB_47H + 0x15] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x16] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x17] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x18] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x19] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x1A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x1B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x1C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 放电温度参数 (8个u16)  偏移 0x1D ~ 0x24
-        pReg[MB_47H + 0x1D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x1E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x1F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x20] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x21] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x22] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x23] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x24] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 加热参数 (2个u16)  偏移 0x25 ~ 0x26
-        pReg[MB_47H + 0x25] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHeatStart
-        pReg[MB_47H + 0x26] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHeatStop
-
-        // 环境温度参数 (7个u16)  偏移 0x27 ~ 0x2D
-        pReg[MB_47H + 0x27] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x28] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x29] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x2A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x2B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x2C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x2D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 功率温度恢复  偏移 0x2E
-        pReg[MB_47H + 0x2E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // powerOverTempRecover
-
-        // 电流参数 (8个u16)  偏移 0x2F ~ 0x36
-        pReg[MB_47H + 0x2F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x30] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x31] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x32] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x33] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x34] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x35] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x36] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 短路保护参数 (7个u16)  偏移 0x37 ~ 0x3D
-        pReg[MB_47H + 0x37] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x38] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x39] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x3A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x3B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x3C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x3D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 容量/SOC参数 (5个u16)  偏移 0x3E ~ 0x42
-        pReg[MB_47H + 0x3E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x3F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x40] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x41] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x42] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 均衡参数 (6个u16)  偏移 0x43 ~ 0x48
-        pReg[MB_47H + 0x43] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x44] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x45] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x46] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x47] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-        pReg[MB_47H + 0x48] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
-
-        // 功能开关 (1 u8 + 1 u16 + 4 u8)  偏移 0x49 ~ 0x4E
-        pReg[MB_47H + 0x49] = (u16)hexFrame[p++];                    // voltageFunctionSwitch u8
-        pReg[MB_47H + 0x4A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // temperatureFunctionSwitch u16
-        pReg[MB_47H + 0x4B] = (u16)hexFrame[p++];                    // currentFunctionSwitch u8
-        pReg[MB_47H + 0x4C] = (u16)hexFrame[p++];                    // capacityFunctionSwitch u8
-        pReg[MB_47H + 0x4D] = (u16)hexFrame[p++];                    // balanceFunctionSwitch u8
-        pReg[MB_47H + 0x4E] = (u16)hexFrame[p++];                    // indicatorFunctionSwitch u8
-
-        // otherParam[10]  偏移 0x4F ~ 0x58
-        for (u8 i = 0; i < 10; i++)
-            pReg[MB_47H + 0x4F + i] = (u16)hexFrame[p++];
-
-        // 自定义开关数量  偏移 0x59
-        pReg[MB_47H + 0x59] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // customSwitchCount u16
-    }
-
-	
+		
+		
+		
 }
+
+
+
+
+//void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDataLength)
+//{
+//    if (address < 1 || address > LI_BATTERY_NUM || hexDataLength == 0)
+//        return;
+
+//    u16* pReg = &gModbusReg[(address - 1) * MB_BATT_BASE];
+//	
+//	if(cycleFrameNumber == 0x4A42)
+//	{
+//		TelemetryDataStruct* battData = (TelemetryDataStruct*)hexFrame;
+//		
+//        pReg[MB_42H + 0x00] = (u16)battData->dataFlag;
+//        pReg[MB_42H + 0x01] = (u16)battData->packGroupPosition;
+//        pReg[MB_42H + 0x02] = (u16)battData->cellCount;
+
+//        for (u8 i = 0; i < 16; i++)
+//            pReg[MB_42H + 0x03 + i] = swapTwoBytes(battData->cellVoltage[i]);
+
+//        pReg[MB_42H + 0x13] = (u16)battData->coreTempCount;
+
+//        for (u8 i = 0; i < 4; i++)
+//            pReg[MB_42H + 0x14 + i] = swapTwoBytes(battData->coreTemp[i]);
+
+//        pReg[MB_42H + 0x18] = swapTwoBytes(battData->ambientTemp);
+//        pReg[MB_42H + 0x19] = swapTwoBytes(battData->mosTemp);
+//        pReg[MB_42H + 0x1A] = swapTwoBytes(battData->batteryCurrent);
+//        pReg[MB_42H + 0x1B] = swapTwoBytes(battData->batteryTotalVoltage);
+//        pReg[MB_42H + 0x1C] = swapTwoBytes(battData->batteryRemainingCapacity);
+//        pReg[MB_42H + 0x1D] = swapTwoBytes(battData->batteryTotalCapacity);
+//        pReg[MB_42H + 0x1E] = swapTwoBytes(battData->batteryCycleCount);
+//        pReg[MB_42H + 0x1F] = (u16)battData->customTelemetryCount;
+//        pReg[MB_42H + 0x20] = swapTwoBytes(battData->soc);
+//        pReg[MB_42H + 0x21] = swapTwoBytes(battData->soh);
+//        pReg[MB_42H + 0x22] = swapTwoBytes(battData->reserved);
+//		
+//	}
+//    // ==================== 44H: 遥信 (34字节) ====================
+//    else if (cycleFrameNumber == 0x4A44) 
+//			 {
+//        TelemetrySignalStruct* battWarn = (TelemetrySignalStruct*)hexFrame;
+
+//        pReg[MB_44H + 0x00] = (u16)battWarn->dataFlag;
+//        pReg[MB_44H + 0x01] = (u16)battWarn->packGroupPosition;
+//        pReg[MB_44H + 0x02] = (u16)battWarn->cellCount;
+//			
+//        for (u8 i = 0; i < 16; i++)
+//				{
+//            pReg[MB_44H + 0x03 + i] = (u16)battWarn->cellVoltageAlarm[i];
+//				}
+//				
+//        pReg[MB_44H + 0x13] = (u16)battWarn->coreTempCount;
+//				
+//        for (u8 i = 0; i < 4; i++)
+
+//				{
+//            pReg[MB_44H + 0x14 + i] = (u16)battWarn->coreTempAlarm[i];
+//				}
+
+//        pReg[MB_44H + 0x18] = (u16)battWarn->ambientTempAlarm;
+//        pReg[MB_44H + 0x19] = (u16)battWarn->mosTempAlarm;
+//        pReg[MB_44H + 0x1A] = (u16)battWarn->chargeDischargeCurrentAlarm;
+//        pReg[MB_44H + 0x1B] = (u16)battWarn->totalVoltageAlarm;
+//        pReg[MB_44H + 0x1C] = (u16)battWarn->customAlarmCount;
+//        pReg[MB_44H + 0x1D] = (u16)battWarn->balanceEventCode;
+//        pReg[MB_44H + 0x1E] = (u16)battWarn->voltageEventCode;
+//        pReg[MB_44H + 0x1F] = swapTwoBytes(battWarn->temperatureEventCode);
+//        pReg[MB_44H + 0x20] = (u16)battWarn->currentEventCode;
+//        pReg[MB_44H + 0x21] = (u16)battWarn->socAlarm;
+//        pReg[MB_44H + 0x22] = (u16)battWarn->fetStatusCode;
+//        pReg[MB_44H + 0x23] = (u16)battWarn->systemStatusCode;
+//        pReg[MB_44H + 0x24] = (u16)(battWarn->balanceStatusCode & 0xFFFF);
+//        pReg[MB_44H + 0x25] = (u16)((battWarn->balanceStatusCode >> 16) & 0xFFFF);
+//        pReg[MB_44H + 0x26] = (u16)battWarn->reserved;
+//    }
+
+//    // ==================== 47H: 遥调 (179字节 INFO) ====================
+//    else if (cycleFrameNumber == 0x4A47) {
+//        u16 p = 0;  // hexFrame 字节偏移
+
+//        // 电池组信息
+//        pReg[MB_47H + 0x00] = (u16)hexFrame[p++];                    // packGroupPosition u8
+//        // 单体电压参数 (8个u16)
+//        pReg[MB_47H + 0x01] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHighVoltageAlarm
+//        pReg[MB_47H + 0x02] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHighVoltageRecover
+//        pReg[MB_47H + 0x03] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellLowVoltageRecover
+//        pReg[MB_47H + 0x04] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellLowVoltageAlarm
+//        pReg[MB_47H + 0x05] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellOverVoltageProtect
+//        pReg[MB_47H + 0x06] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellOverVoltageRecover
+//        pReg[MB_47H + 0x07] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellUnderVoltageRecover
+//        pReg[MB_47H + 0x08] = (u16)hexFrame[p++];                    // customParamCount u8 (64)
+//        pReg[MB_47H + 0x09] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellUnderVoltageProtect
+
+//        // 压差参数 (2个u16)
+//        pReg[MB_47H + 0x0A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellFailVoltageDiff
+//        pReg[MB_47H + 0x0B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // failRecoverVoltageDiff
+
+//        // 总压参数 (9个u16)  偏移 0x0C ~ 0x14
+//        pReg[MB_47H + 0x0C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalHighVoltageAlarm
+//        pReg[MB_47H + 0x0D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalHighVoltageRecover
+//        pReg[MB_47H + 0x0E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalLowVoltageRecover
+//        pReg[MB_47H + 0x0F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalLowVoltageAlarm
+//        pReg[MB_47H + 0x10] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalOverVoltageProtect
+//        pReg[MB_47H + 0x11] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalOverVoltageRecover
+//        pReg[MB_47H + 0x12] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalUnderVoltageRecover
+//        pReg[MB_47H + 0x13] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // totalUnderVoltageProtect
+//        pReg[MB_47H + 0x14] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // seriesCellCount
+
+//        // 充电温度参数 (8个u16)  偏移 0x15 ~ 0x1C
+//        pReg[MB_47H + 0x15] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x16] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x17] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x18] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x19] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x1A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x1B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x1C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 放电温度参数 (8个u16)  偏移 0x1D ~ 0x24
+//        pReg[MB_47H + 0x1D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x1E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x1F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x20] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x21] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x22] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x23] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x24] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 加热参数 (2个u16)  偏移 0x25 ~ 0x26
+//        pReg[MB_47H + 0x25] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHeatStart
+//        pReg[MB_47H + 0x26] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // cellHeatStop
+
+//        // 环境温度参数 (7个u16)  偏移 0x27 ~ 0x2D
+//        pReg[MB_47H + 0x27] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x28] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x29] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x2A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x2B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x2C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x2D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 功率温度恢复  偏移 0x2E
+//        pReg[MB_47H + 0x2E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // powerOverTempRecover
+
+//        // 电流参数 (8个u16)  偏移 0x2F ~ 0x36
+//        pReg[MB_47H + 0x2F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x30] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x31] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x32] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x33] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x34] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x35] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x36] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 短路保护参数 (7个u16)  偏移 0x37 ~ 0x3D
+//        pReg[MB_47H + 0x37] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x38] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x39] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x3A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x3B] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x3C] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x3D] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 容量/SOC参数 (5个u16)  偏移 0x3E ~ 0x42
+//        pReg[MB_47H + 0x3E] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x3F] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x40] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x41] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x42] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 均衡参数 (6个u16)  偏移 0x43 ~ 0x48
+//        pReg[MB_47H + 0x43] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x44] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x45] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x46] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x47] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+//        pReg[MB_47H + 0x48] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2;
+
+//        // 功能开关 (1 u8 + 1 u16 + 4 u8)  偏移 0x49 ~ 0x4E
+//        pReg[MB_47H + 0x49] = (u16)hexFrame[p++];                    // voltageFunctionSwitch u8
+//        pReg[MB_47H + 0x4A] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // temperatureFunctionSwitch u16
+//        pReg[MB_47H + 0x4B] = (u16)hexFrame[p++];                    // currentFunctionSwitch u8
+//        pReg[MB_47H + 0x4C] = (u16)hexFrame[p++];                    // capacityFunctionSwitch u8
+//        pReg[MB_47H + 0x4D] = (u16)hexFrame[p++];                    // balanceFunctionSwitch u8
+//        pReg[MB_47H + 0x4E] = (u16)hexFrame[p++];                    // indicatorFunctionSwitch u8
+
+//        // otherParam[10]  偏移 0x4F ~ 0x58
+//        for (u8 i = 0; i < 10; i++)
+//            pReg[MB_47H + 0x4F + i] = (u16)hexFrame[p++];
+
+//        // 自定义开关数量  偏移 0x59
+//        pReg[MB_47H + 0x59] = hexFrame[p]<<8 | hexFrame[p+1]; p+=2; // customSwitchCount u16
+//    }
+
+//	
+//}
 
 // ---- Modbus RTU 帧处理（收到平台请求后调用） ----
 // recv: 平台发来的帧, recvLen: 帧字节数, send: 输出缓冲区
 // 返回: 响应帧字节数, 0=不应答
-u16 ModbusRTU_HandleFrame(u8* recv, u16 recvLen, u8* send)
-{
-    if (recvLen < 4) return 0;
+//u16 ModbusRTU_HandleFrame(u8* recv, u16 recvLen, u8* send)
+//{
+//    if (recvLen < 4) return 0;
 
-    // CRC校验 (Modbus RTU CRC是小端序: 低字节在前)
-    u16 rCRC = recv[recvLen - 1] << 8 | recv[recvLen - 2];
-    if (count_CRC(recv, recvLen - 2) != rCRC) return 0;
+//    // CRC校验 (Modbus RTU CRC是小端序: 低字节在前)
+//    u16 rCRC = recv[recvLen - 1] << 8 | recv[recvLen - 2];
+//    if (count_CRC(recv, recvLen - 2) != rCRC) return 0;
 
-    u8 addr = recv[0], func = recv[1];
-//    if (addr != gModbusSlaveAddr) return 0;
+//    u8 addr = recv[0], func = recv[1];
+////    if (addr != gModbusSlaveAddr) return 0;
 
-    u16 maxReg = LI_BATTERY_NUM * MB_BATT_BASE;
+//    u16 maxReg = LI_BATTERY_NUM * MB_BATT_BASE;
 
-    // ---- 03H 读寄存器 ----
-    if (func == 0x03 || func == 0x04)
-		{
-        u16 start = recv[2] << 8 | recv[3];   // 起始地址 大端
-        u16 count = recv[4] << 8 | recv[5];   // 寄存器数量 大端
+//    // ---- 03H 读寄存器 ----
+//    if (func == 0x03 || func == 0x04)
+//		{
+//        u16 start = recv[2] << 8 | recv[3];   // 起始地址 大端
+//        u16 count = recv[4] << 8 | recv[5];   // 寄存器数量 大端
 
-        if (count == 0 || count > 123 || start >= maxReg || start + count > maxReg)
-				{
-            send[0] = addr; send[1] = func | 0x80; send[2] = 0x02;  // 异常: 非法地址
-            u16 crc = count_CRC(send, 3);
-            send[3] = crc & 0xFF; send[4] = crc >> 8;
-            return 5;
-        }
+//        if (count == 0 || count > 123 || start >= maxReg || start + count > maxReg)
+//				{
+//            send[0] = addr; send[1] = func | 0x80; send[2] = 0x02;  // 异常: 非法地址
+//            u16 crc = count_CRC(send, 3);
+//            send[3] = crc & 0xFF; send[4] = crc >> 8;
+//            return 5;
+//        }
 
-        u8 n = count * 2;                     // 数据字节数
-        send[0] = addr; send[1] = func; send[2] = n;
-				for (u16 i = 0; i < count; i++)
-				{
-						u16 v;
-						u16 regAddr = start + i;
+//        u8 n = count * 2;                     // 数据字节数
+//        send[0] = addr; send[1] = func; send[2] = n;
+//				for (u16 i = 0; i < count; i++)
+//				{
+//						u16 v;
+//						u16 regAddr = start + i;
 
-						// 先判断逆变器寄存器（拦截特定地址）
-						if (regAddr == MB_INV_WAR || (regAddr >= MB_INV_AI_START && regAddr <= MB_INV_AI_END))
-						{
-								v = Inv_ReadReg(regAddr);
-						}
-//						else
+//						// 先判断逆变器寄存器（拦截特定地址）
+//						if (regAddr == MB_INV_WAR || (regAddr >= MB_INV_AI_START && regAddr <= MB_INV_AI_END))
 //						{
-//								v = gModbusReg[regAddr];  // 电池区域
+//								v = Inv_ReadReg(regAddr);
 //						}
+////						else
+////						{
+////								v = gModbusReg[regAddr];  // 电池区域
+////						}
 
-						send[3 + i*2]     = v >> 8;
-						send[3 + i*2 + 1] = v & 0xFF;
-				}
+//						send[3 + i*2]     = v >> 8;
+//						send[3 + i*2 + 1] = v & 0xFF;
+//				}
 
-        u16 total = 3 + n;
-        u16 crc = count_CRC(send, total);
-        send[total] = crc & 0xFF; send[total+1] = crc >> 8;
-        return total + 2;
-    }
+//        u16 total = 3 + n;
+//        u16 crc = count_CRC(send, total);
+//        send[total] = crc & 0xFF; send[total+1] = crc >> 8;
+//        return total + 2;
+//    }
 
-    // ---- 06H 写单个寄存器 ----
-		if (func == 0x06)
-		{
-				u16 reg = recv[2] << 8 | recv[3];
-				u16 val = recv[4] << 8 | recv[5];
+//    // ---- 06H 写单个寄存器 ----
+//		if (func == 0x06)
+//		{
+//				u16 reg = recv[2] << 8 | recv[3];
+//				u16 val = recv[4] << 8 | recv[5];
 
-				// 范围校验
-				if (reg >= maxReg)
-				{
-						// 异常响应...
-				}
+//				// 范围校验
+//				if (reg >= maxReg)
+//				{
+//						// 异常响应...
+//				}
 
-				// 1. 写入缓存
-				gModbusReg[reg] = val;
+//				// 1. 写入缓存
+//				gModbusReg[reg] = val;
 
-				// 2. 判断是否落在某块电池的47H区域内
-				u16 battBase = reg / MB_BATT_BASE;           // 电池索引(0~5)
-				u16 offsetInBatt = reg % MB_BATT_BASE;        // 电池内偏移
+//				// 2. 判断是否落在某块电池的47H区域内
+//				u16 battBase = reg / MB_BATT_BASE;           // 电池索引(0~5)
+//				u16 offsetInBatt = reg % MB_BATT_BASE;        // 电池内偏移
 
-				if (offsetInBatt >= MB_47H && offsetInBatt <= MB_47H + 0x59)
-				{
-						// 3. 落在47H区域，下发BMS
-						u8 bmsAddr = battBase + 1;                // BMS地址(1~6)
-						u16 offset47H = offsetInBatt - MB_47H;    // 47H内偏移(0x00~0x59)
-						u8 commandType = (u8)(offset47H + 1);     // 协议参数序号(1~81)
+//				if (offsetInBatt >= MB_47H && offsetInBatt <= MB_47H + 0x59)
+//				{
+//						// 3. 落在47H区域，下发BMS
+//						u8 bmsAddr = battBase + 1;                // BMS地址(1~6)
+//						u16 offset47H = offsetInBatt - MB_47H;    // 47H内偏移(0x00~0x59)
+//						u8 commandType = (u8)(offset47H + 1);     // 协议参数序号(1~81)
 
-						setPara(bmsAddr, val, commandType);
-				}
+//						setPara(bmsAddr, val, commandType);
+//				}
 
-				// 4. 原样返回
-				for (u8 i = 0; i < recvLen; i++) send[i] = recv[i];
-				return recvLen;
-		}
+//				// 4. 原样返回
+//				for (u8 i = 0; i < recvLen; i++) send[i] = recv[i];
+//				return recvLen;
+//		}
 
 
-    // 不支持的功能码
-    send[0] = addr; send[1] = func | 0x80; send[2] = 0x01;
-    u16 crc = count_CRC(send, 3);
-    send[3] = crc & 0xFF; send[4] = crc >> 8;
-    return 5;
-}
+//    // 不支持的功能码
+//    send[0] = addr; send[1] = func | 0x80; send[2] = 0x01;
+//    u16 crc = count_CRC(send, 3);
+//    send[3] = crc & 0xFF; send[4] = crc >> 8;
+//    return 5;
+//}

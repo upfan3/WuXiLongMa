@@ -367,7 +367,7 @@ void GetDataFromModbus(u16 *gdat, u8 *pdat, u16 *plen, u16 max_count, u8 single=
 //------------------------------------------------------------
 u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 {
-//	u8  Naddr=pdat[ADRR_FLAG]; //单元标识
+	u8  Naddr=pdat[ADRR_FLAG]; //单元标识
 	u8  FuntionCode=pdat[FUNTION_CODE];//功能码
 	
 	u16  getDataStarReg=ModbusGetData(&pdat[START_REG]);//起始寄存器
@@ -423,8 +423,28 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											     psend=SetModbusData((u16 *)&gDcParam2,pdat,plen,30,1);
 										}
-
-										
+										else if((getDataStarReg>=350)&&(getDataStarReg<560))//电池参数一 210个寄存器
+										{
+												u8 battNum = Naddr;
+												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
+												{
+														u16 offset = (battNum - 1) * MB_BATT_BASE + BATT_INBUT_BASE;
+														getDataStarReg -= 350;
+														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+														psend = SetModbusData((u16 *)&gModbusReg[offset], pdat, plen, 210);
+												}
+										}
+										else if((getDataStarReg>=560)&&(getDataStarReg<1220))//电池参数二数据 110个寄存器
+										{
+												u8 battNum = Naddr;
+												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
+												{
+														u16 offset = (battNum - 1) * MB_BATT_BASE + BATT_INBUT_BASE;
+														getDataStarReg -= 560;
+														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+														psend = SetModbusData((u16 *)&gModbusReg[offset], pdat, plen, 660);
+												}
+										}
 										
 										
 							 }
@@ -524,7 +544,18 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											  
 											          psend=SetModbusData((u16 *)&inv,pdat,plen,60);
 										 }
-										 else if((getDataStarReg>=70)&&(getDataStarReg<80))//逆变器数据
+										 else if((getDataStarReg>=720)&&(getDataStarReg<1158))//电池数据
+										{
+											u8 battNum = Naddr;
+											if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
+											{
+													u16 offset = (battNum - 1) * MB_BATT_BASE;
+													getDataStarReg -= 720;
+													*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+													psend = SetModbusData((u16 *)&gModbusReg[offset], pdat, plen, 438);
+											}
+										 }
+										 else if((getDataStarReg>=70)&&(getDataStarReg<80))//逆变器告警数据
 										{
 											        getDataStarReg=getDataStarReg-70;
 
@@ -577,7 +608,28 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											   GetDataFromModbus((u16 *)&gDcParam2,pdat,plen,40,1);
 										}
-										
+										else if((getDataStarReg>=350)&&(getDataStarReg<560))// 电池参数一写入 210个寄存器
+										{
+												u8 battNum = Naddr;
+												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
+												{
+														u16 offset = (battNum - 1) * MB_BATT_BASE + BATT_INBUT_BASE;
+														getDataStarReg -= 350;
+														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+														GetDataFromModbus((u16 *)&gModbusReg[offset], pdat, plen, 210);
+												}
+										}
+										else if((getDataStarReg>=560)&&(getDataStarReg<1220))// 电池参数二写入 660个寄存器
+										{
+												u8 battNum = Naddr;
+												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
+												{
+														u16 offset = (battNum - 1) * MB_BATT_BASE + BATT_PARA_BASE;
+														getDataStarReg -= 560;
+														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+														GetDataFromModbus((u16 *)&gModbusReg[offset], pdat, plen, 660);
+												}
+										}
 								
 										
 							 }
