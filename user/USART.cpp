@@ -288,42 +288,63 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 
 	  if(UpdateFlag==0)//非升级状态情况下
 		{
-	    if(m_rendflag==0) //等待0x0D
-			{
-				if(m_precvdat->IsFull())
-				{
-					  m_precvdat->write=0;
-						m_precvdat->read=0;
-				}
-				
-//				return;
-				
-			}
-	      m_rendflag=0;
-			_size=m_precvdat->size();
-			
-			 tmp=_size;
-			//队列空
-	     if(_size==0)
-				 return;
-		 DisableRecv();//关串口接收中断
-			 
+        if(m_rendflag == 0)  
+        {  
+            if(m_precvdat->IsFull())  
+            {  
+                m_precvdat->write = 0;  
+                m_precvdat->read = 0;  
+            }  
+            // ★ 0x7E/MNC 协议需要等 0x0D 帧尾  
+            // Modbus RTU 不依赖 0x0D，缓冲区有数据就处理  
+            // 这里不 return，让后面根据数据内容判断  
+        }  
+        m_rendflag = 0;  
+        _size = m_precvdat->size();  
+        tmp = _size;  
+  
+        if(_size == 0)  
+            return;  
+  
+        // ★ 跳过了 DisableRecv，先判断数据再决定是否处理  
+        // 对于 Modbus：缓冲区有数据即可处理（不依赖 0x0D 帧尾）  
+        // 对于 0x7E/MNC：必须有 0x0D 帧尾才完整  
+  
+        // ===== 协议自动识别 =====  
+        u8 firstByte = m_precvdat->base[m_precvdat->read];  
+  
+        // 1. 扫描 0x7E/MNC 帧头（跳过可能的噪音字节）  
+        bool headerFound = false;  
+        for(u16 t = m_precvdat->read; t < m_precvdat->write; t++)  
+        {  
+            if((m_precvdat->base[t] == 'M' &&  
+                m_precvdat->base[t+1] == 'N' &&  
+                m_precvdat->base[t+2] == 'C') ||  
+               (m_precvdat->base[t] == 0x7E))  
+            {  
+                m_precvdat->read = t;  
+                headerFound = true;  
+                break;  
+            }  
+        }  
+  
+        // 2. 如果找到了 0x7E/MNC 帧头，但没收到 0x0D 帧尾 → 等待更多数据  
+        if(headerFound)  
+        {  
+            // 检查是否收到了 0x0D 帧尾（之前 m_rendflag 的标记）  
+            // 如果当前没有帧尾标记，说明帧不完整，等待下次轮询  
+            // 注意：这里 m_rendflag 已经被清零了，需要检查缓冲区末尾  
+            if(m_precvdat->base[m_precvdat->write - 1] != 0x0D)  
+            {  
+                // 0x7E/MNC 帧不完整，等待更多数据  
+                return;  
+            }  
+        }  
+  
+        DisableRecv();  
+  
+        pdat = &m_precvdat->base[m_precvdat->read];
 
-//			 	for(u16 t=m_precvdat->read;t<m_precvdat->write;t++)
-//				{    if(((m_precvdat->base[t]=='M')&&(m_precvdat->base[t+1]=='N')&&(m_precvdat->base[t+2]=='C'))||(m_precvdat->base[t]==0x7E))
-//						{
-
-//							m_precvdat->read=t;// 将读指针更新到帧头位置
-//							 break;
-//						}
-//			  }
-
-			 pdat=&m_precvdat->base[m_precvdat->read];
-			 
-			 
-			     u8 dbg_buf[40] = {0};
-    for(u8 i=0; i<_size && i<40; i++)
-        dbg_buf[i] = pdat[i];
 			 
 			 
 			 

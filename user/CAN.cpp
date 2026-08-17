@@ -320,19 +320,20 @@ u8 CanPort:: SendData(PCanBuf pdat)
 	 if(m_psenddat==NULL) return 0;//发送队列为空时，返回0
 	   if(m_psenddat->IsEmpty())
 		 { 
-			 can_interrupt_enable(canPort[m_canId], CAN_INT_TME);//发送队列空，开中断
-			  if(SendCanMessage(pdat)==TRUE)
-			 { 
-				 return 2;//成功发送返回2
-				} 
-			 else
-			 {
-				  if(m_psenddat->push(* pdat))
-			       return 1;//成功写入发送队列返回1
-			    else
-				     return 0;//写入发送队列失败返回0
-			 }
-				 
+//			  if(SendCanMessage(pdat)==TRUE)
+//			 { 
+//				 return 2;//成功发送返回2
+//				} 
+//			 else
+//			 {
+//				  if(m_psenddat->push(* pdat))
+//			       return 1;//成功写入发送队列返回1
+//			    else
+//				     return 0;//写入发送队列失败返回0
+//			 }
+			 if(SendCanMessage(pdat)==TRUE) return 2;
+			  m_psenddat->push(* pdat);
+				can_interrupt_enable(canPort[m_canId], CAN_INT_TME);//发送队列空，开中断
 		 }
 		 else{
 			 if(m_psenddat->push(* pdat))

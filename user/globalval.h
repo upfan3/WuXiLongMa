@@ -159,15 +159,10 @@
 #define LI_BATTERY_NUM 6
 
 // ===================== Modbus RTU 独立寄存器缓存 =====================
-// 每电池 0x200 寄存器空间
-// 42H(遥测): 偏移 0x00 ~ 0x22, 35个寄存器
-// 44H(遥信): 偏移 0x40 ~ 0x61, 34个寄存器
-// 47H(遥调): 偏移 0x80 ~ 0x124, 165个寄存器
 
-#define MB_BATT_BASE    0x0120   // 电池寄存器数
-#define BATT_INBUT_BASE      0x0049 //电池模拟数据偏移量
-#define BATT_PARA_BASE      BATT_INBUT_BASE+0x0023 //电池模拟数据和参数一数据偏移量
+#define MB_BATT_BASE    0x00C8   // 电池寄存器数
 
+//逆变器
 #define MB_INV_AI_START      0x0294
 #define MB_INV_AI_END      	 0x029B
 
@@ -284,7 +279,7 @@ enum AlarmType
 	 FAN,//风机                 24
 	 ENVTEMP,//环境温度                  25  //23
 	 ACINPUT,//市电输入         26  //21
-	 OILINPUT,//油机输入        27  //22
+	 OILINPUT,//消防  //油机输入        27  //22
 	 SPDSW,   //防雷开关        28  //19
 	 BATTFUSR_BREAK,//电池熔丝  29  //29
 	 LOAD_FUSE1,//负载熔丝1     30  //30
@@ -650,7 +645,7 @@ typedef struct
 //	u8 over_shoot;		//过放告警
 //	u8 over_Tcharge;	//电池充电过温告警
 	u8 Nexttime;
-	u8 WorkMode; //工作模式
+	u16 WorkMode; //工作模式
 	u16 Set_BattV;		//放电电池电压设定值
 	u16 Set_BattA;		//放电电池电流百分比
 	u16 MOS_Charg;						//充电回路控制
@@ -667,9 +662,16 @@ typedef struct
 	u16 SW_version;
 	u16 HW_version;
 	u32 DisCap;
-	u16 BattWarning;
-	u16 prBattWarning;
+	u32 BattWarning;
+	u32 prBattWarning;
 	u16 remainCap;
+	
+	u16 Batt_UV_protuct;//电池组欠压保护
+	u16 Batt_UV_recover;//电池组欠压恢复
+	
+	u16 B_SOC_Set;//SOC阈值设置
+	
+	
 }Battery;
 
 
@@ -854,6 +856,9 @@ s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info)
 void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDataLength);
 void DuleWithBatt(u8 *pdat, u16 *plen);
 void BatModbusCmdPolling(void);
+void FillGModbusRegTest(void);
+u8 ForwardPlatformWriteToBms(u16 platformReg, u16 value);
+void BmsWriteSingleReg(u8 addr, u16 reg, u16 val);
 
 void Update_BattData(Screen *pCurrentScreen);
 void detcetBattData(void);
@@ -864,6 +869,7 @@ u16 count_CRC(u8*addr,int num);
 void InvCmdPolling(void);
 u16 Inv_ReadReg(u16 regAddr);
 void InvData(Screen *pCurrentScreen);
+void SetBattData(Screen *pCurrentScreen);
 
 //任务函数
 void CAN_Task(void * pvParameters); 	//CAN接口任务		
@@ -1107,5 +1113,7 @@ extern u8 battID[2];
 
 extern Inverter_t inv;
 extern u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
+extern u32 MAlarm_TempH;  // 模块过温告警
+
 
 #endif

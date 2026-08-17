@@ -1070,7 +1070,7 @@ void OnTickAlarm(void)
 
 		if((gWarnbit&0x007fffE0)!=0)//检查输入告警
 		        outAlarm[0]=1;
-				else
+				else 
 					  outAlarm[0]=0;
 				
 				  if((gWarnbit&0x00000007)!=0)//检查输出电压告警
@@ -1097,7 +1097,43 @@ void OnTickAlarm(void)
 				else
 					  outAlarm[4]=0;
 				
-			
+		//温度高告警（MPPT、逆变器与PACK任一温度高）  
+				{  
+					u8 tempHighFlag = 0;  
+  
+					// 1. MPPT/模块高温  
+					if(MAlarm_TempH != 0)  
+						tempHighFlag = 1;  
+  
+					// 2. 逆变器高温 (DI_status bit9)  
+					if(inv.DI_status & 0x200)  
+						tempHighFlag = 1;  
+  
+					// 3. PACK高温 (BattWarning bits 8,9,10,12,14 = 0x5500)  
+					for(u8 i = 0; i < LI_BATTERY_NUM; i++)  
+					{  
+						if((batt[i].BattWarning & 0x5500) != 0)  
+						{  
+							tempHighFlag = 1;  
+							break;  
+						}  
+					}  
+  
+					outAlarm[6] = tempHighFlag;  
+				}
+				//锂电池故障告警
+				{
+					u8 battFaultFlag = 0;
+					for(u8 i = 0; i < LI_BATTERY_NUM; i++)
+					{
+						if((batt[i].B_Status & 0x3F) != 0)
+						{
+							battFaultFlag = 1;
+							break;
+						}
+					}
+					outAlarm[7] = battFaultFlag;
+				}
 				if(locdDownFlag!=0)//负载下电
 				{
 					outAlarm[10]=1;

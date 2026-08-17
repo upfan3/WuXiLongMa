@@ -18,14 +18,14 @@ void Uart_Task(void * pvParameters)
 
 			pusart3->onRecvModulebus((PTRFUN1)DuleWithInverter);
 			InvCmdPolling();
-		 
+//		 FillGModbusRegTest();
 //				bool dataParseDoneFlag = pusartBatt->onRecvCommon((PTRFUN1)DuleWithDataBatteryCommon);
 //				
 //				BattCmdPollingCommon(dataParseDoneFlag);
 //				calculateTotalData();
 			pusartBatt->onRecvModulebus((PTRFUN1)DuleWithBatt);
 			BatModbusCmdPolling();
-			
+			calculateTotalData();
 		vTaskDelay(300 / portTICK_RATE_MS);
 	}
 }

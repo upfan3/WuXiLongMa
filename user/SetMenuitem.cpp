@@ -2484,8 +2484,8 @@ void Update_BattData(Screen *pCurrentScreen)
 	(*(u16 *)&pdisDisPlayData[6])=batt[battID[0]-1].B_Status;	//充放状态
 	(*(u16 *)&pdisDisPlayData[8])=batt[battID[0]-1].CellTempMax;		//电池温度 
 	(*(u16 *)&pdisDisPlayData[10])=batt[battID[0]-1].Cell_Num;	//电池芯数
-	(*(u16 *)&pdisDisPlayData[12])=batt[battID[0]-1].B_SOC;		//SOC
-	(*(u16 *)&pdisDisPlayData[14])=batt[battID[0]-1].B_SOH;		//SOH
+	(*(u16 *)&pdisDisPlayData[12])=batt[battID[0]-1].B_SOC* 100;		//SOC
+	(*(u16 *)&pdisDisPlayData[14])=batt[battID[0]-1].B_SOH* 100;		//SOH
 	(*(u16 *)&pdisDisPlayData[16])=batt[battID[0]-1].B_capacity;	//额定容量
 	(*(u16 *)&pdisDisPlayData[22])=batt[battID[0]-1].Set_BattA;//放电电流
 	(*(u16 *)&pdisDisPlayData[24])=batt[battID[0]-1].Last_Time;//剩余时间
@@ -2508,6 +2508,51 @@ void InvData(Screen *pCurrentScreen)
 				*((u16 *)&pdisDisPlayData[10])=inv.Temp;
 }
 
+void SetBattData(Screen *pCurrentScreen)
+{
+	if(battID[0]>battID[1]||battID[0]==0)
+	{
+		battID[0]=1;
+	}
+	
+	 if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_plink==&pdisDisPlayData[0])
+	 {
+		 if(genterflag==1)
+		 {
+				genterflag=0;
+				batt[battID[0]-1].Batt_UV_protuct=*((u16 *)&pdisDisPlayData[0]);
+				BmsWriteSingleReg(battID[0],0x0045,batt[battID[0]-1].Batt_UV_protuct);
+		 }
+		 
+	 }
+	 else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_plink==&pdisDisPlayData[2])
+	 {
+		 if(genterflag==1)
+		 {
+				genterflag=0;
+				batt[battID[0]-1].Batt_UV_recover=*((u16 *)&pdisDisPlayData[2]);
+				BmsWriteSingleReg(battID[0],0x0046,batt[battID[0]-1].Batt_UV_recover);
+		 }
+		 
+	 }
+	 else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_plink==&pdisDisPlayData[4])
+	 {
+		 if(genterflag==1)
+		 {
+				genterflag=0;
+				batt[battID[0]-1].B_SOC_Set=*((u16 *)&pdisDisPlayData[4]);
+				BmsWriteSingleReg(battID[0],0x0070,batt[battID[0]-1].B_SOC_Set/100);   // ×100量纲 → BMS UINT8 0~100
+		 }
+		 
+	 }
+
+	 	if(pCurrentScreen->m_EnterStatus != 3)
+	{
+		*((u16 *)&pdisDisPlayData[0]) = batt[battID[0]-1].Batt_UV_protuct;
+		*((u16 *)&pdisDisPlayData[2]) = batt[battID[0]-1].Batt_UV_recover;
+		*((u16 *)&pdisDisPlayData[4]) = batt[battID[0]-1].B_SOC_Set;
+	}
+}
 
 //void SetVoltest(Screen *pCurrentScreen)
 //{

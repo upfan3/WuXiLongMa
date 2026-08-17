@@ -71,6 +71,7 @@ void Monitor::MonitorOnTick(void *prule)
 	Sleep(prule);
 
 	ChargeConversion(); // 充电模式转换
+	
 
 	if (m_sleepBattTest == 0)
 	{

@@ -21,7 +21,7 @@ u8 MM_Fault;      //监控模块故障告警
 
 extern u32 MAlarm_Fan; //模块风扇告警
 extern u32 MAlarm_V_H; //模块高压告警
-extern u32 MAlarm_TempH;//模块过温告警
+//extern u32 MAlarm_TempH;//模块过温告警
 CYDT1363 com1363; 
 
 CYDT1363::CYDT1363(void)
@@ -3011,7 +3011,7 @@ void CYDT1363::setXX51F(void) // 工厂信息
 {
 	u8 moduleSn[10];
 	u8 factory[20];
-	u8 sysName[10];
+	u8 sysName[11];
 
 	for (u8 i = 0; i < 10; i++)
 	{

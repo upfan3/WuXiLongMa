@@ -75,8 +75,8 @@ CanRuleLn::CanRuleLn()
 	 	m_ptotalBuf=(LeiNengSN *)pvPortMalloc (sizeof(LeiNengSN)*MODULE_NUM);
 	 for(u8 i=0;i<MODULE_NUM;i++)
 	 {
-		 m_ptotalBuf->st_snH=0;
-		 m_ptotalBuf->st_snL=0;
+		 m_ptotalBuf[i].st_snH=0;
+		 m_ptotalBuf[i].st_snL=0;
 	 }
 }
 

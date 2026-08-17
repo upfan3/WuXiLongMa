@@ -273,7 +273,7 @@ void DownElectronicCtrl(void)
 											
 											 
 											 
-											 
+						break;					 
 				 }
 				 case LD_STOP_V_TIM:
          {

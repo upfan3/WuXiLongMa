@@ -8,9 +8,8 @@
 
 #define FONT_DATA_BASE 0x08040000
 
-#define INVERT_ADDR 0x1B
+#define INVERT_ADDR 0x1B   //逆变器地址
 
-#define INVERT_NUM 0x0F
 
 extern u16 FONT_LEN;//读取汉字长度
 

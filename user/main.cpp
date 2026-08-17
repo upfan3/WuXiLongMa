@@ -53,7 +53,7 @@ int main(void)
    fwdgt_enable();
 	
    InitData();
-
+FillGModbusRegTest();
 							
 	   	
 	       xTaskCreate(SCREEN_Task, (const char *)"OLED", 256, NULL, tskIDLE_PRIORITY + 6, NULL);
