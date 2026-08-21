@@ -9,8 +9,8 @@
 #define FONT_DATA_BASE 0x08040000
 
 #define INVERT_ADDR 0x1B   //逆变器地址
-
-
+u16 invModbusData[60];     //逆变器Modbus传输数据
+u16 invDiData[10];   	     // 逆变器DI状态
 extern u16 FONT_LEN;//读取汉字长度
 
 extern u32 ASC2_1206;//ASCII字模起始位置 固定为偏地址后8个字节
@@ -572,7 +572,7 @@ void *DuleWithInverter(u8 *pdat, u16 *plen)
         inv.P_out     = Inverter_buf[5];  // 输出功率 (0.1KW)
         inv.Load_rate = Inverter_buf[6];  // 输出负载率 (0.1%)
         inv.Temp      = Inverter_buf[7];  // 内部散热器温度 (0.1℃)
-    }
+    }	
     else if(Next_flag == GET_INV_DI_DATA)  // 读取开关量状态 (寄存器8)
     {
         inv.DI_status = Inverter_buf[0];  // 16位开关量状态
@@ -594,7 +594,11 @@ void *DuleWithInverter(u8 *pdat, u16 *plen)
         inv.VersionHigh = Inverter_buf[0];  // 高位版本
         inv.VersionHigh  = Inverter_buf[1];  // 低位版本
     }
-
+		u8 idx = slaveAddr - 0x01-0x1A;   // 从站地址01~0A → 台号0~9（1#~10#）
+		if(idx < 10)
+				PackInvData(idx, &inv);  // 把当前这台的6个量写入对应位置
+				PackInvDi(idx, &inv);
+		
     return NULL;
 }
 
@@ -666,3 +670,64 @@ u16 Inv_ReadReg(u16 regAddr)
     }
     return 0;
 }
+
+void PackInvData(u16 idx, const Inverter_t *pInv)
+{
+    if(idx >= 10) return;
+    u16 *p = &invModbusData[idx * 6];       // 1#=0, 2#=6, ... 10#=54
+    p[0] = pInv->Vac_out;   // 交流输出电压
+    p[1] = pInv->Iac_out;   // 交流输出电流
+    p[2] = pInv->P_out;     // 输出功率
+    p[3] = pInv->Vdc_in;    // 直流输入电压
+    p[5] = pInv->Temp;      // 内部散热器温度
+    p[4] = pInv->Freq_in;   // 输入频率
+}
+
+void PackInvDi(u16 idx, const Inverter_t *pInv)
+{
+    if(idx >= 10) return;
+    invDiData[idx] = pInv->DI_status;   // 每台只存16位告警字
+}
+
+
+/**
+ * @brief 逆变器测试数据填充函数
+ * @note  模拟平台读到一组"正常状态"的逆变器数据，量级与真实一致
+ */
+void Inv_SetTestData(void)
+{
+    // ---------- 模拟量 AI（寄存器0~7，单位 0.1）----------
+    inv.Vdc_in    = 3840;   // 直流输入电压 384.0V
+    inv.Vac_in    = 2350;   // 交流输入电压 235.0V
+    inv.Freq_in   = 500;    // 交流输入频率 50.0Hz
+    inv.Vac_out   = 2300;   // 交流输出电压 230.0V
+    inv.Iac_out   = 120;    // 交流输出电流 12.0A
+    inv.P_out     = 28;     // 输出功率 2.8KW（230V×12A≈2.76KW 自洽）
+    inv.Load_rate = 280;    // 输出负载率 28.0%
+    inv.Temp      = 480;    // 内部散热器温度 48.0℃
+
+    // ---------- 开关量 DI（寄存器8，按位组合）----------
+    // bit0=AC主供(1) | bit1=逆变输出(0) | bit2=正常(0)，其余告警位全0
+    inv.DI_status = 0x01020;
+
+    // ---------- 解析位（寄存器9~13，与 DI_status 保持一致）----------
+    inv.PowerSupplyMode = (inv.DI_status >> 0) & 0x01;  // 1=AC主供
+    inv.WorkState       = (inv.DI_status >> 1) & 0x01;  // 0=逆变输出
+    inv.LoadState       = (inv.DI_status >> 2) & 0x01;  // 0=正常
+    inv.Alarm_AC_Over   = (inv.DI_status >> 3) & 0x01;
+    inv.Alarm_AC_Low    = (inv.DI_status >> 4) & 0x01;
+    inv.Alarm_DC_Over   = (inv.DI_status >> 5) & 0x01;
+    inv.Alarm_DC_Low    = (inv.DI_status >> 6) & 0x01;
+    inv.Inv_State       = (inv.DI_status >> 7) & 0x01;
+    inv.Inv_RunState    = (inv.DI_status >> 8) & 0x01;  // 0=开启
+    inv.Alarm_Temp      = (inv.DI_status >> 9) & 0x01;
+
+    // ---------- 版本号 ----------
+    inv.VersionHigh = 1;    // V1.0
+    inv.VersionLow  = 0;
+
+    // feed 1# inverter test data into invModbusData (regs 660~665)
+    PackInvData(0, &inv);
+		PackInvDi(0, &inv);
+}
+

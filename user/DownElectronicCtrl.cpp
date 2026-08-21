@@ -39,6 +39,15 @@ void DownElectronicOnTick(void) //每秒调用1次
 				 if(ticktimeDelay[i]>0)
 				  ticktimeDelay[i]--;
 			}
+			else if(	
+				        (*((u16 *)&gpSysData[DCVOLTAGE])>5800)//当前总线电压高于该分路设定的过压下电电压
+				    && (gDcParam0[i].st_downModle == LD_OVER_V)                     //当前分路处于过压下电模式
+			  )
+			{
+				 if(ticktimeDelay[i]>0)
+				  ticktimeDelay[i]--;
+			}
+			
 			else
 			{
 				  ticktimeDelay[i]=20;//重置延时计数
@@ -322,6 +331,35 @@ void DownElectronicCtrl(void)
 														 
 				       break;
 					}
+				 
+				 case LD_OVER_V:
+				 {
+						//过压下电：母线电压高于设定阈值(58.00V)且经20s确认后，断开接触器下电
+						if(((*((u16 *)&gpSysData[DCVOLTAGE])>5800))&&(ticktimeDelay[i]==0))
+						{
+								if((locdDownFlag&tmp)==0)//下电操作
+											{
+													locdDownFlag|=tmp;	
+													setRelay(i+1,1);// 断开接触器，下电操作  
+													addAlarm(MONITOR_BRANCH,i+1,DOWNELE);
+													pDC8data[i]|=0x01;
+											}
+						}
+						//电压回落到恢复电压以下，恢复供电
+						if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)
+						{
+									if( (locdDownFlag&tmp)!=0)
+											{
+													locdDownFlag&=~tmp;
+													setRelay(i+1,0);// 接上接触器，恢复供电
+													minusAlarm(MONITOR_BRANCH,i+1,DOWNELE);
+													pDC8data[i]&=0xFE;
+											}
+						}
+					 
+							break;
+				 }
+					
 				 default:break;
 														 
 			 }

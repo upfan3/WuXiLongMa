@@ -302,7 +302,7 @@ void detectBatteryOnline(void)
 				   if(batt[i].Nexttime>1)
 					 {
 				     batt[i].Nexttime--;  
-						batt[i].BattWarning &= ~BATT_COM_BROKEN;
+//						batt[i].BattWarning &= ~BATT_COM_BROKEN;
 						onlineCount++;
 					 }
 
@@ -313,7 +313,7 @@ void detectBatteryOnline(void)
 
 					if(batt[i].Nexttime==0)
 					{
-						batt[i].BattWarning |= BATT_COM_BROKEN;
+//						batt[i].BattWarning |= BATT_COM_BROKEN;
 					}
 					 
 			}
@@ -405,24 +405,24 @@ void SetBattWarning(void)
 									   batt[i].prBattWarning &= ~(WarnCode[j]);
 								 }
 							}
-						}
-						
-							 if(batt[i].Nexttime==0)
-							 {
-								 if((batt[i].BattWarning & BATT_COM_BROKEN ) == BATT_COM_BROKEN) 
-								 {
-									   addAlarm(BATT_COM,i+1,BROKEN);
-											batt[i].prBattWarning|= BATT_COM_BROKEN;
-								 }
-							 }
-							 else
-							 {
-									if((batt[i].BattWarning & BATT_DHG_TEMP_HIGH) == 0)
-									{
-									   minusAlarm(BATT_COM,i+1,BROKEN);
-									 batt[i].prBattWarning &= ~BATT_COM_BROKEN;
-									}
-							 }
+					 }
+
+//						 if(batt[i].Nexttime==0)
+//							 {
+//								 if(((batt[i].BattWarning & BATT_COM_BROKEN ) == BATT_COM_BROKEN))
+//								 {
+//									   addAlarm(BATT_COM,i+1,BROKEN);
+//											batt[i].prBattWarning|= BATT_COM_BROKEN;
+//								 }
+//							 }
+//							 else
+//							 {
+//									if((batt[i].BattWarning & BATT_COM_BROKEN) == 0)
+//									{
+//									   minusAlarm(BATT_COM,i+1,BROKEN);
+//									 batt[i].prBattWarning &= ~BATT_COM_BROKEN;
+//									}
+//							 }
 						
 							if(prBattTempHigh[i] == 0)
 							{
@@ -1034,7 +1034,7 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
     u8 slaveAddr = pdat[0];      // 从机地址 (1~6，对应6个电池)
     u8 funcCode  = pdat[1];      // 功能码
     u8 byteCount = pdat[2];      // 数据字节数
-	
+	 
     // 地址有效性检查
     if (slaveAddr < 1 || slaveAddr > LI_BATTERY_NUM)
         return;
@@ -1044,11 +1044,11 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
         return;
 
     // 计算该电池在 gModbusReg 中的基地址
-    // 6个电池，每个占 MB_BATT_BASE(0x120) 个寄存器空间
+    // 6个电池，每个占 MB_BATT_BASE(0xC8) 个寄存器空间
     u16 baseAddr = (slaveAddr - 1) * MB_BATT_BASE;
     
-    // cmd 对应的连续存储偏移: {cmd=0:0, cmd=1:37, cmd=2:92}
-    static const u16 storageOffset[3] = {0, 37, 92};  
+    // cmd 对应的连续存储偏移: {cmd=0:0, cmd=1:40, cmd=2:110}，95~109 预留
+    static const u16 storageOffset[3] = {0, 40, 110};  
     u16 storeOff = storageOffset[BattNextFlag];  
       
     u8 dataStartIndex = 3;  
@@ -1057,10 +1057,11 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
         gModbusReg[baseAddr + storeOff + i] =   
             (pdat[dataStartIndex + (i * 2)] << 8) | pdat[dataStartIndex + (i * 2) + 1];  
     }
-
+		
+		batt[slaveAddr - 1].Nexttime = BATT_ONLINE_DELAT;//超时计数重置
     // ==== PACE 协议解析：直接从 gModbusReg 读取 ====
-    // cmd=0 电池实时数据：BMS 04H 0x0000~0x0024 (37个寄存器)
-    // gModbusReg 中连续存储在 baseAddr + 0 ~ baseAddr + 36
+    // cmd=0 电池实时数据：BMS 04H 0x0000~0x0027 (40个寄存器)
+    // gModbusReg 中连续存储在 baseAddr + 0 ~ baseAddr + 39
     //
     // PACE 寄存器布局 (Section 4.1 Data acquisition):
     //   offset 0: 电流 (INT16, 10mA, +充电/-放电)
@@ -1118,7 +1119,7 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
         {
             batt[slaveAddr - 1].CellV[i] = p[15 + i];
         }
-
+	
         // ---- 单体温度 4 路 (PACE 0x001F~0x0022, INT16, 0.1℃) ----
         // PACE 温度是有符号 INT16，负温按0处理
         for(u8 i = 0; i < 4; i++)
@@ -1190,41 +1191,77 @@ void BmsWriteSingleReg(u8 addr, u16 reg, u16 val)
   
     pusartBatt->SendDataEx(frame, 8);  
 }
-u8 ForwardPlatformWriteToBms(u16 platformReg, u16 value)
+
+// ===== 新增: BMS 批量写 (10H) =====
+void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
 {
-    u16 offset, battNum, subOffset, bmsReg;
-
-    // ===== 电池参数: 平台 350~859 = 6电池×85 =====
-    if (platformReg >= 350 && platformReg <= 859)
-    {
-        offset    = platformReg - 350;       // 0~509
-        battNum   = offset / 85 + 1;         // 1~6
-        subOffset = offset % 85;              // 0~84
-
-        if (subOffset < 55)
-        {
-            // 段1: BMS 0x003C~0x0072
-            bmsReg = 0x003C + subOffset;
-        }
-        else
-        {
-            // 段2: BMS 0x0096~0x00B3 (跨过 0x0073~0x0095 间隔)
-            bmsReg = 0x0096 + (subOffset - 55);
-        }
-
-        BmsWriteSingleReg(battNum, bmsReg, value);
-        return 1;
+    if(count == 0 || count > 123) return;      // 0x10 数据区最多 123 寄存器
+    u8 frame[255];
+    u16 crc;
+    frame[0] = addr;
+    frame[1] = 0x10;
+    frame[2] = (startReg >> 8) & 0xFF;
+    frame[3] = startReg & 0xFF;
+    frame[4] = (count >> 8) & 0xFF;
+    frame[5] = count & 0xFF;
+    frame[6] = count * 2;                       // 字节数
+    for(u8 i = 0; i < count; i++) {
+        frame[7 + i*2]     = (vals[i] >> 8) & 0xFF;
+        frame[7 + i*2 + 1] = vals[i] & 0xFF;
     }
-
-    return 0;
+    u16 len = 7 + count*2;
+    crc = count_CRC(frame, len);
+    frame[len]     = crc & 0xFF;
+    frame[len + 1] = crc >> 8;
+    pusartBatt->SendDataEx(frame, len + 2);
 }
 
+#define BATT_PARA_RANGE 100 //平台每电池参数数量 55参数1 + 15预留 + 30SN码
+#define BATT_PARA1      55    //电池参数1部分 SN码之前的参数
+#define BATT_RESERVED   15    //参数1与SN码之间的预留区
+u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
+{
+    if(count == 0) return 0;
+    // 平台电池参数区: 60000 起，每电池 100 个 (55参数1 + 15预留 + 30SN码)，6 电池共 600
+    if(platformStart < 60000 || (u32)(platformStart + count) > 60600) return 0;
+
+    // ---- 批量: 按 电池号/段 边界拆分, 每段一条 10H ----
+    static u16 batch[85];
+    u8  battNum = 0, seg = 0xFF;
+    u16 bmsStart = 0;
+    u8  batchCnt = 0;
+
+    for(u16 i = 0; i < count; i++)
+    {
+        u16 off    = (platformStart + i) - 60000;
+        u8  bNum   = off / 100 + 1;
+        u16 subOff = off % 100;
+        if(bNum < 1 || bNum > LI_BATTERY_NUM || subOff >= BATT_PARA_RANGE) return 0;
+        u8  s; u16 bReg;
+        if(subOff < BATT_PARA1)                        { s = 0; bReg = 0x003C + subOff; }                          // 段1 参数
+        else if(subOff < BATT_PARA1 + BATT_RESERVED)   { s = 1; bReg = 0x0073 + (subOff - BATT_PARA1); }            // 预留区
+        else                                           { s = 2; bReg = 0x0096 + (subOff - BATT_PARA1 - BATT_RESERVED); } // SN码
+
+        if(bNum != battNum || s != seg)            // 电池/段切换 → 先发上一批
+        {
+            if(batchCnt > 0) 
+						{
+                BmsWriteMultiReg(battNum, bmsStart, batchCnt, batch);
+                batchCnt = 0;
+            }
+            battNum = bNum; seg = s; bmsStart = bReg;
+        }
+        batch[batchCnt++] = vals[i];
+    }
+    if(batchCnt > 0) BmsWriteMultiReg(battNum, bmsStart, batchCnt, batch);
+    return 1;
+}
 // 测试用：给 gModbusReg 填充已知值，方便验证传输
 // PACE 协议布局：每电池 122 个有效寄存器 + 未使用区填 0xFFFF
 // 值编码：电池号×1000 + 区域号×100 + 区域内偏移
-//   区域0(数据): offset 0~36   → batt1: 1000~1036
-//   区域1(参数1): offset 37~91  → batt1: 1100~1154
-//   区域2(参数2): offset 92~121 → batt1: 1200~1229
+//   区域0(数据): offset 0~39   → batt1: 1000~1039
+//   区域1(参数1): offset 40~94  → batt1: 1100~1154
+//   区域2(参数2): offset 110~139 → batt1: 1200~1229 (95~109 预留)
 void FillGModbusRegTest(void)
 {
     for (u8 bat = 0; bat < LI_BATTERY_NUM; bat++)
@@ -1237,22 +1274,22 @@ void FillGModbusRegTest(void)
             gModbusReg[base + reg] = 0xFFFF;
         }
 
-        // 电池数据 (cmd=0, 37个, offset 0~36)
-        for (u16 i = 0; i < 37; i++)
+        // 电池数据 (cmd=0, 40个, offset 0~39)
+        for (u16 i = 0; i < 40; i++)
         {
             gModbusReg[base + 0 + i] = (bat + 1) * 1000 + 0 * 100 + i;
         }
 
-        // 参数段1 (cmd=1, 55个, offset 37~91)
+        // 参数段1 (cmd=1, 55个, offset 40~94)
         for (u16 i = 0; i < 55; i++)
         {
-            gModbusReg[base + 37 + i] = (bat + 1) * 1000 + 1 * 100 + i;
+            gModbusReg[base + 40 + i] = (bat + 1) * 1000 + 1 * 100 + i;
         }
 
-        // 参数段2 (cmd=2, 30个, offset 92~121)
+        // 参数段2 (cmd=2, 30个, offset 110~139, 95~109 预留)
         for (u16 i = 0; i < 30; i++)
         {
-            gModbusReg[base + 92 + i] = (bat + 1) * 1000 + 2 * 100 + i;
+            gModbusReg[base + 110 + i] = (bat + 1) * 1000 + 2 * 100 + i;
         }
     }
 }

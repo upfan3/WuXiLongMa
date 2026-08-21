@@ -2521,7 +2521,8 @@ void SetBattData(Screen *pCurrentScreen)
 		 {
 				genterflag=0;
 				batt[battID[0]-1].Batt_UV_protuct=*((u16 *)&pdisDisPlayData[0]);
-				BmsWriteSingleReg(battID[0],0x0045,batt[battID[0]-1].Batt_UV_protuct);
+				
+			  BmsWriteMultiReg(battID[0], 0x0045, 1, &batt[battID[0]-1].Batt_UV_protuct);  
 		 }
 		 
 	 }
@@ -2531,7 +2532,7 @@ void SetBattData(Screen *pCurrentScreen)
 		 {
 				genterflag=0;
 				batt[battID[0]-1].Batt_UV_recover=*((u16 *)&pdisDisPlayData[2]);
-				BmsWriteSingleReg(battID[0],0x0046,batt[battID[0]-1].Batt_UV_recover);
+				BmsWriteMultiReg(battID[0],0x0046,1,&batt[battID[0]-1].Batt_UV_recover);
 		 }
 		 
 	 }
@@ -2541,7 +2542,8 @@ void SetBattData(Screen *pCurrentScreen)
 		 {
 				genterflag=0;
 				batt[battID[0]-1].B_SOC_Set=*((u16 *)&pdisDisPlayData[4]);
-				BmsWriteSingleReg(battID[0],0x0070,batt[battID[0]-1].B_SOC_Set/100);   // ¡Á100Á¿¸Ù ¡ú BMS UINT8 0~100
+				u16 val = batt[battID[0]-1].B_SOC_Set / 100;
+				BmsWriteMultiReg(battID[0],0x0070,1,&val);   // ¡Á100Á¿¸Ù ¡ú BMS UINT8 0~100
 		 }
 		 
 	 }

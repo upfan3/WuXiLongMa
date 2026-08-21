@@ -99,7 +99,7 @@
 #define LD_VOL  1
 #define LD_STOP_V_TIM  2
 //#define LD_ENR  3
-//#define LD_TIM  4
+#define LD_OVER_V  4
 //#define LD_EXEMPTION 5
 #define LD_STOP_POWER 3
 #define ALARM_RECORD_LEN 2000
@@ -857,8 +857,9 @@ void Batt_Modbus_RTU(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexData
 void DuleWithBatt(u8 *pdat, u16 *plen);
 void BatModbusCmdPolling(void);
 void FillGModbusRegTest(void);
-u8 ForwardPlatformWriteToBms(u16 platformReg, u16 value);
+u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count);
 void BmsWriteSingleReg(u8 addr, u16 reg, u16 val);
+void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals);
 
 void Update_BattData(Screen *pCurrentScreen);
 void detcetBattData(void);
@@ -870,6 +871,9 @@ void InvCmdPolling(void);
 u16 Inv_ReadReg(u16 regAddr);
 void InvData(Screen *pCurrentScreen);
 void SetBattData(Screen *pCurrentScreen);
+void Inv_SetTestData(void);
+void PackInvData(u16 idx, const Inverter_t *pInv);
+void PackInvDi(u16 idx, const Inverter_t *pInv);
 
 //任务函数
 void CAN_Task(void * pvParameters); 	//CAN接口任务		
@@ -1114,6 +1118,7 @@ extern u8 battID[2];
 extern Inverter_t inv;
 extern u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
 extern u32 MAlarm_TempH;  // 模块过温告警
-
+extern u16 invModbusData[60];
+extern u16 invDiData[10];
 
 #endif

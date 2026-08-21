@@ -19,6 +19,7 @@ void Uart_Task(void * pvParameters)
 			pusart3->onRecvModulebus((PTRFUN1)DuleWithInverter);
 			InvCmdPolling();
 //		 FillGModbusRegTest();
+//		Inv_SetTestData();
 //				bool dataParseDoneFlag = pusartBatt->onRecvCommon((PTRFUN1)DuleWithDataBatteryCommon);
 //				
 //				BattCmdPollingCommon(dataParseDoneFlag);

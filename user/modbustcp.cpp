@@ -331,23 +331,6 @@ void GetDataFromModbus(u16 *gdat, u8 *pdat, u16 *plen, u16 max_count, u8 single=
         
         *plen = 8;  // 6字节数据 + 2字节CRC
     }
-    else if(funcCode == 0x10)  // 写多个寄存器
-    {
-        // 响应格式：地址 + 功能码 + 起始地址 + 寄存器数量
-        rtuSendBuf[0] = pdat[ADRR_FLAG];          // 地址
-        rtuSendBuf[1] = pdat[FUNTION_CODE];          // 功能码
-        rtuSendBuf[2] = pdat[2];          // 起始地址高字节
-        rtuSendBuf[3] = pdat[3];          // 起始地址低字节
-        rtuSendBuf[4] = pdat[4];          // 寄存器数量高字节
-        rtuSendBuf[5] = pdat[5];          // 寄存器数量低字节
-        
-        // 计算CRC（前6字节）
-        u16 crc = count_CRC(rtuSendBuf, 6);
-        rtuSendBuf[6] = crc & 0xFF;
-        rtuSendBuf[7] = (crc >> 8) & 0xFF;
-        
-        *plen = 8;  // 6字节数据 + 2字节CRC
-    }
     else
     {
         // 不支持的功能码，返回错误
@@ -362,6 +345,54 @@ void GetDataFromModbus(u16 *gdat, u8 *pdat, u16 *plen, u16 max_count, u8 single=
         *plen = 5;
     }
 }
+
+// 写多个寄存器 (0x10): gdat=目标数据区, pBase=区间基址, max_count=区间寄存器数
+u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count, u8 single)
+{
+    static u8 rtuSendBuf[256];
+    u16 starReg = ModbusGetData(&pdat[START_REG]);   // 平台起始寄存器
+    u16 count   = ModbusGetData(&pdat[REG_COUNT]);   // 寄存器数量
+    u8  datLen  = pdat[6];                           // 字节数
+    u16 offset  = starReg - pBase;                   // 数据区偏移
+
+    // 1. 校验: 数量/字节数匹配、不越界（含跨区间防护）
+    if(count == 0 || datLen != (count*2) || ((u32)offset + count) > max_count)
+    {
+        rtuSendBuf[0] = pdat[0];
+        rtuSendBuf[1] = pdat[1] | 0x80;
+        rtuSendBuf[2] = 0x02;                        // 非法地址
+        u16 crc = count_CRC(rtuSendBuf, 3);
+        rtuSendBuf[3] = crc & 0xFF;
+        rtuSendBuf[4] = (crc >> 8) & 0xFF;
+        *plen = 5;
+        return rtuSendBuf;
+    }
+
+    // 2. 逐个写入 + 保存（与 0x06 行为一致）
+    if(gdat != NULL)                                 // 电池区传 NULL 时仅打包响应
+    {
+        for(u16 i = 0; i < count; i++)
+        {
+            u16 value = ((u16)pdat[7 + i*2] << 8) | pdat[7 + i*2 + 1];  // 大端解包
+            if(single == 1) {
+                ((u8*)gdat)[offset + i] = (u8)value;
+                pgh52c0->savePara(&((u8*)gdat)[offset + i]);
+            } else {
+                gdat[offset + i] = value;
+                pgh52c0->savePara(&gdat[offset + i]);
+            }
+        }
+    }
+
+    // 3. 正常响应: 回显请求前6字节(平台地址+数量) + CRC
+    for(u8 i = 0; i < 6; i++) rtuSendBuf[i] = pdat[i];
+    u16 crc = count_CRC(rtuSendBuf, 6);
+    rtuSendBuf[6] = crc & 0xFF;
+    rtuSendBuf[7] = (crc >> 8) & 0xFF;
+    *plen = 8;
+    return rtuSendBuf;
+}
+
 //————————————————————————————————
 //读取 Modbus 数据包解释
 //------------------------------------------------------------
@@ -423,20 +454,20 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											     psend=SetModbusData((u16 *)&gDcParam2,pdat,plen,30,1);
 										}
-										else if((getDataStarReg>=350)&&(getDataStarReg<860)) // 电池参数 6×85=510
+										else if((getDataStarReg>=60000)&&(getDataStarReg<60600)) // 电池参数 6×100=600
 										{
-												u16 offset = getDataStarReg - 350;         // 0~509
-												u8 battNum = offset / 85 + 1;              // 1~6
-												u16 subOffset = offset % 85;               // 0~84
+												u16 offset = getDataStarReg - 60000;        
+												u8 battNum = offset / 100 + 1;              
+												u16 subOffset = offset % 100;               
 												
 												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
 												{
 														u16 gModBase = (battNum - 1) * MB_BATT_BASE;
-														// 参数在 gModbusReg 中从 offset 37 开始连续存储
-														// 直接从 gModbusReg[gModBase + 37 + subOffset] 连续读
-														getDataStarReg = 37 + subOffset;
+														// 参数在 gModbusReg 中从 offset 40 开始连续存储
+														// 直接从 gModbusReg[gModBase + 40 + subOffset] 连续读
+														getDataStarReg = 40 + subOffset;
 														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 510);
+														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 600);
 												}
 										}
 
@@ -447,7 +478,7 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 								 
 								    if(getDataStarReg<30)// 直流瓶 //100个寄器
 										{
-											  psend=SetModbusData((u16 *)gpSysData,pdat,plen,24);
+											  psend=SetModbusData((u16 *)gpSysData,pdat,plen,27);
 										}
 										else if((getDataStarReg>=30)&&(getDataStarReg<40))//模块 10个寄存器 告警内容
 										{
@@ -511,38 +542,116 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											   u8 *pvdat=((u8 *)pModuledata->GetDataAddr(PHASEPOSITION));//
 											    psend=SetModbusData((u16 *)pvdat,pdat,plen,30,1);
 										}
-										
-										
-							      else if((getDataStarReg>=220)&&(getDataStarReg<370))//整流模块数据
+										else if((getDataStarReg>=220)&&(getDataStarReg<250))//整流模块输入电压 30个寄存器
 										{
-											
-											           getDataStarReg=getDataStarReg-220;
+												static u16 rvVin[30];   // 整流模块输入电压(按整流序号排列)
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pvin = ((u16 *)pModuledata->GetDataAddr(VOLTAGE_AC));
 
-											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
-											  
-											          psend=SetModbusModuleData(NULL,pdat,plen,150,ACDC);
-										 }
-										 else if((getDataStarReg>=370)&&(getDataStarReg<520))//光伏模块数据
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))  // 整流模块(在线=2/离线=0xFD)
+														{
+																rvVin[cnt++] = pvin[i];
+														}
+												}
+												while(cnt < 30) rvVin[cnt++] = 0;   // 不足30个补0
+
+												getDataStarReg = getDataStarReg - 220;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvVin, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=250)&&(getDataStarReg<280))//光伏模块输入电压  30个寄存器
 										{
-											        getDataStarReg=getDataStarReg-370;
+											static u16 pvVin[30];   // 光伏模块输入电压(按光伏序号排列)
+											u8  cnt = 0;
+											u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+											u16 *pvin = ((u16 *)pModuledata->GetDataAddr(VOLTAGE_AC));
 
-											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
-											  
-											          psend=SetModbusModuleData(NULL,pdat,plen,150,DCDC);
-										 }
+											for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+											{
+													if(moduletype[i] == DCDC || moduletype[i] == (u8)(~DCDC))  // 光伏模块(在线/离线)
+													{
+															pvVin[cnt++] = pvin[i];
+													}
+											}
+											while(cnt < 30) pvVin[cnt++] = 0;   // 不足30个补0
+
+											getDataStarReg = getDataStarReg - 250;
+											*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+											psend = SetModbusData(pvVin, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=280)&&(getDataStarReg<300))//整流模块输出电流 30个寄存器
+										{
+												static u16 rvIout[30];  // 整流模块输出电流(按整流序号排列)
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pIout = ((u16 *)pModuledata->GetDataAddr(CURRENT));
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))  // 整流模块(在线=2/离线=0xFD)
+														{
+																rvIout[cnt++] = pIout[i];
+														}
+												}
+												while(cnt < 30) rvIout[cnt++] = 0;   // 不足30个补0
+
+												getDataStarReg = getDataStarReg - 280;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvIout, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=310)&&(getDataStarReg<340))//光伏模块输出电流 30个寄存器
+										{
+											static u16 pvIout[30];   // 光伏模块输出电流(按光伏序号排列)
+											u8  cnt = 0;
+											u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+											u16 *pIout = ((u16 *)pModuledata->GetDataAddr(CURRENT));   // ① 电流源
+
+											for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+											{
+													if(moduletype[i] == DCDC || moduletype[i] == (u8)(~DCDC))  // 光伏模块(在线/离线)
+													{
+															pvIout[cnt++] = pIout[i];
+													}
+											}
+											while(cnt < 30) pvIout[cnt++] = 0;   // 不足30个补0
+
+											getDataStarReg = getDataStarReg - 310;   // ② 偏移基准
+											*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+											psend = SetModbusData(pvIout, pdat, plen, 30);
+										}
+//							      else if((getDataStarReg>=220)&&(getDataStarReg<370))//整流模块数据
+//										{
+//											
+//											           getDataStarReg=getDataStarReg-220;
+
+//											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
+//											  
+//											          psend=SetModbusModuleData(NULL,pdat,plen,150,ACDC);
+//										 }
+//										 else if((getDataStarReg>=370)&&(getDataStarReg<520))//光伏模块数据
+//										{
+//											        getDataStarReg=getDataStarReg-370;
+
+//											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
+//											  
+//											          psend=SetModbusModuleData(NULL,pdat,plen,150,DCDC);
+//										 }
 										 else if((getDataStarReg>=660)&&(getDataStarReg<720))//逆变器数据
 										{
 											        getDataStarReg=getDataStarReg-660;
 
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											  
-											          psend=SetModbusData((u16 *)&inv,pdat,plen,60);
+											          psend=SetModbusData((u16 *)&invModbusData,pdat,plen,60);
 										 }
-										else if((getDataStarReg>=720)&&(getDataStarReg<942)) // 电池数据 6×37=222
+										else if((getDataStarReg>=60000)&&(getDataStarReg<60240)) // 电池数据 
 										{
-												u16 offset = getDataStarReg - 720;        // 0~221
-												u8 battNum = offset / 37 + 1;              //	 1~6
-												u16 subOffset = offset % 37;               // 0~36
+												u16 offset = getDataStarReg - 60000;        
+												u8 battNum = offset / 40 + 1;              
+												u16 subOffset = offset % 40;              
 												
 												if(battNum >= 1 && battNum <= LI_BATTERY_NUM)
 												{
@@ -550,7 +659,7 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 														// gModbusReg[gModBase + subOffset] = gModbusReg[(battNum-1)*0x120 + 0x0000 + subOffset]
 														getDataStarReg = subOffset;
 														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 222);
+														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 240);
 												}
 										}
 
@@ -560,14 +669,14 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											  
-											          psend=SetModbusData((u16 *)&inv.DI_status,pdat,plen,10);
+											          psend=SetModbusData(invDiData,pdat,plen,10);
 										 }
 							 
 							 
 							 
 							 }
 							 else if(FuntionCode==5)
-							 {
+								{
 							 }
 							 else if(FuntionCode==6)//写保持寄存器，设置参数
 							 {    
@@ -594,6 +703,18 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 
 											
 										}
+										else if((getDataStarReg>=100)&&(getDataStarReg<170))// 70个寄存器 65个寄存器有效，错峰时段
+										{
+											  getDataStarReg=getDataStarReg-100;
+											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
+											     GetDataFromModbus((u16 *)&gsPeakTimeInteval,pdat,plen,65);
+										}
+										else if((getDataStarReg>=170)&&(getDataStarReg<200))//模块 30个寄存器 错峰类型
+										{
+											  getDataStarReg=getDataStarReg-170;
+											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
+											     GetDataFromModbus((u16 *)&gSpeakFlag,pdat,plen,30,1);
+										}
 										else if((getDataStarReg>=200)&&(getDataStarReg<240))//模块 30个寄存器 下电控制参数0，1
 										{
 											  getDataStarReg=getDataStarReg-200;
@@ -607,12 +728,13 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 											   *((u16 *)&pdat[START_REG])=LittleToBig(getDataStarReg);//更新起始地址
 											   GetDataFromModbus((u16 *)&gDcParam2,pdat,plen,40,1);
 										}
-										else if((getDataStarReg>=350)&&(getDataStarReg<860)) // 电池参数 6×85=510
-										{
-											u16 platformReg = getDataStarReg;  // 保存原始平台寄存器
-											ForwardPlatformWriteToBms(platformReg, getDataCount);
-											*plen = 8;  // RTU 响应 8 字节
-										}
+//										else if((getDataStarReg>=350)&&(getDataStarReg<860)) // 电池参数 6×85=510
+//										{
+//											u16 platformReg = getDataStarReg;  // 保存原始平台寄存器
+//											u16 val = getDataCount;//平台设置的数据
+//											ForwardPlatformWriteToBms(platformReg, &val,1);
+//											*plen = 8;  // RTU 响应 8 字节
+//										}
 
 								
 										
@@ -622,6 +744,17 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 							 }
 							 else if(FuntionCode==16)
 							 {
+
+									if((getDataStarReg >= 60000) && (getDataStarReg<60600 ))  // 电池参数
+									{
+											static u16 vals[128];
+											for(u16 i = 0; i < getDataCount; i++)
+													vals[i] = ((u16)pdat[7 + i*2] << 8) | pdat[7 + i*2 + 1];
+													ForwardPlatformWriteToBms(getDataStarReg, vals, getDataCount);
+										        psend = SetMultiModbusData(NULL, pdat, plen, 60000, 60600, 0);
+											
+									}
+									
 							 }
 //					 }
 //			}

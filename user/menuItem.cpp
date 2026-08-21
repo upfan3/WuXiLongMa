@@ -193,14 +193,14 @@ const u8 *phaselist[]={(const u8 *)"C相",(const u8 *)"A相",(const u8 *)"B相",NUL
 void *PHlist[]={phaselist};
 
 /***************************************电池下电模式************************************************************************************/
-const u8 * battDownList[]={(const u8 *)"禁用",(const u8 *)"电压下电",(const u8 *)"时间下电",NULL,
-	                         (const u8 *)"Disabled",(const u8 *)"Volt",(const u8 *)"Time",NULL};
+const u8 * battDownList[]={(const u8 *)"禁用",(const u8 *)"电压下电",(const u8 *)"时间下电",(const u8 *)"过压下电",NULL,
+	                         (const u8 *)"Disabled",(const u8 *)"Volt",(const u8 *)"Time",(const u8 *)"OverVol",NULL};
 	
 void *BattDownLis[]={battDownList};
 
 /***************************************远程本地下电模式************************************************************/
-const u8 * userDownList[]={(const u8 *)"禁用下电",(const u8 *)"电压下电",(const u8 *)"时间下电"/*,(const u8 *)"电量下电",(const u8 *)"定时下电",(const u8 *)"免责下电"*/,(const u8 *)"手动下电",NULL,
-	                         (const u8 *)"Disable",(const u8 *)"Volt",    (const u8 *)"Time",  /* (const u8 *)"Energy",*/   (const u8 *)"Manual",NULL };
+const u8 * userDownList[]={(const u8 *)"禁用下电",(const u8 *)"电压下电",(const u8 *)"时间下电"/*,(const u8 *)"电量下电",(const u8 *)"定时下电",(const u8 *)"免责下电"*/,(const u8 *)"手动下电",(const u8 *)"过压下电",NULL,
+	                         (const u8 *)"Disable",(const u8 *)"Volt",    (const u8 *)"Time",  /* (const u8 *)"Energy",*/   (const u8 *)"Manual",(const u8 *)"OverVol",NULL };
 void *userDownlis[]={userDownList};
  
 /***************************************DI输入设置************************************************************/
@@ -353,7 +353,7 @@ u8 setMenu(Item **ppItem)
                      SetScreenItem(pMainMenu,   (u8 *)"设置"     ,( u8 *)"Set"             ,&passWord,(u8 *)(&pSetPara),NEXT_SCREEN);
 					     			 SetScreenItem(NULL,        (u8 *)"实时告警"  ,(u8 *)"Alarm"           ,NULL,(u8 *)(&pALARMMenu),NEXT_SCREEN);//pSetPara
 				             SetScreenItem(NULL,        (u8 *)"交流配电"  ,(u8 *)"AC Distribution" ,NULL,(u8 *)(&pACDMenu),NEXT_SCREEN);
-				             SetScreenItem(NULL,        (u8 *)"整流模块"  ,(u8 *)"Rectifier Module",NULL,(u8 *)(&pSMRMenu),NEXT_SCREEN);
+//				             SetScreenItem(NULL,        (u8 *)"整流模块"  ,(u8 *)"Rectifier Module",NULL,(u8 *)(&pSMRMenu),NEXT_SCREEN);
 					           SetScreenItem(NULL,        (u8 *)"光伏模块"  ,(u8 *)"PV Module",NULL,(u8 *)(&pSCRMenu),NEXT_SCREEN);
 										 SetScreenItem(NULL,        (u8 *)"逆变器"  ,(u8 *)"Inverter",NULL,(u8 *)(&pINVMenu),NEXT_SCREEN);
 										 SetScreenItem(NULL,        (u8 *)"锂电信息"  ,(u8 *)"Batt Message",NULL,(u8 *)(&pBATTERYData),NEXT_SCREEN);
@@ -400,7 +400,7 @@ u8 setMenu(Item **ppItem)
 //							SetScreenItem(NULL,    (u8 *)"电池测试设置 ",(u8 *)"BattTestSet "       ,NULL,(u8 *)(&pBattTestSetMenu),NEXT_SCREEN);//
 							SetScreenItem(pSYSMenu,    (u8 *)"节能参数设置 ",(u8 *)"SaveEnergy set "    ,NULL,(u8 *)(&pSavePowrSetMenu),NEXT_SCREEN);//
 							SetScreenItem(NULL,    (u8 *)"告警参数设置 ",(u8 *)"AlarmParameterSet " ,NULL,(u8 *)(&pAlarmParaSetMenu),NEXT_SCREEN);//
-//							SetScreenItem(NULL,    (u8 *)"电池下电设置 ",(u8 *)"BLVD Set "          ,NULL,(u8 *)(&pBattDownParaSetMenu),NEXT_SCREEN);//
+							SetScreenItem(NULL,    (u8 *)"电池下电设置 ",(u8 *)"BLVD Set "          ,NULL,(u8 *)(&pBattDownParaSetMenu),NEXT_SCREEN);//
 							SetScreenItem(NULL,    (u8 *)"分路下电设置 ",(u8 *)"LLVD Set "          ,NULL,(u8 *)(&pUsrDownParaSetMenu),NEXT_SCREEN);//
 							SetScreenItem(NULL,    (u8 *)"输入告警设置 ",(u8 *)"InputAlarmSet"      ,NULL,(u8 *)(&pSetDIMenu),NEXT_SCREEN);
 							SetScreenItem(NULL,    (u8 *)"输出告警设置 ",(u8 *)"OutputAlarm     "   ,NULL,(u8 *)(&pSetDOMenu),NEXT_SCREEN);

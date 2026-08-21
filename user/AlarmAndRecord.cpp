@@ -133,15 +133,23 @@ void minusAlarm(AlarmType type,u8 nb,AlarmBehavior behavior,u8 no_record)
 	
 }
 
-void addAlarm(AlarmType type,u8 nb,AlarmBehavior behavior)
+	void addAlarm(AlarmType type,u8 nb,AlarmBehavior behavior)
 {  u16 count=0;
-	
+	 u8 i;
 	
 	  u16 Altype;
 		((WarnStruct *)&Altype)->wtype=type;
 	   ((WarnStruct *)&Altype)->wstatus=0;
 	  ((WarnStruct *)&Altype)->nb=nb;
 	  ((WarnStruct *)&Altype)->behavior=behavior;
+	
+		  for(i=0;i<alarmCount[2] && i<100;i++)
+	  {
+		    if(palarmtable[i]==Altype)
+		    {
+			      return;
+		    }
+	  }
 	
 	  palarmtable[alarmCount[0]]=Altype;
 	 alarmCount[0]++;
@@ -1030,6 +1038,36 @@ void OnTickAlarm(void)
 														
 									
 							}
+							
+							else if(gbattDownMod==3)//过压下电：母线高于58.00V断开，回落到57.00V以下恢复
+							{
+								if(*((u16 *)&gpSysData[DCVOLTAGE])>5800)//固定过压下电阈值58.00V
+								{
+									downflag=0x80;
+									 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
+									 {  
+										 addAlarm(BATTDOWN_ALARM,0,NO);
+											 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
+									 }
+									 if(gbattDownDelay==0)
+										pgh52c0->m_do._doBit.output2=1;//DO b2对于应OC11 电池下电
+								}
+								else
+								{  if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)//固定过压恢复电压57.00V
+											{
+												 pgh52c0->m_do._doBit.output2=0;//DO对于应DO11
+												downflag=0;
+												 if(gpAlarmbit->bit_BATTDOWN_ALARM ==1)
+												 {
+													 minusAlarm(BATTDOWN_ALARM,0,NO);
+													 gbattDownDelay=30;
+												 }
+												gpAlarmbit->bit_BATTDOWN_ALARM=0; 
+											}
+								}
+							}
+
+							
 							else
 							{
 									pgh52c0->m_do._doBit.output2=0;//DO b2对于应DO10
@@ -1100,19 +1138,23 @@ void OnTickAlarm(void)
 		//温度高告警（MPPT、逆变器与PACK任一温度高）  
 				{  
 					u8 tempHighFlag = 0;  
-  
+ 
 					// 1. MPPT/模块高温  
 					if(MAlarm_TempH != 0)  
+					{  
 						tempHighFlag = 1;  
+						
+					}  
+
   
 					// 2. 逆变器高温 (DI_status bit9)  
 					if(inv.DI_status & 0x200)  
 						tempHighFlag = 1;  
   
-					// 3. PACK高温 (BattWarning bits 8,9,10,12,14 = 0x5500)  
+					// 3. PACK高温 (BattWarning bits  
 					for(u8 i = 0; i < LI_BATTERY_NUM; i++)  
 					{  
-						if((batt[i].BattWarning & 0x5500) != 0)  
+						if((batt[i].BattWarning & 0x2540) != 0)  
 						{  
 							tempHighFlag = 1;  
 							break;  
@@ -1126,7 +1168,7 @@ void OnTickAlarm(void)
 					u8 battFaultFlag = 0;
 					for(u8 i = 0; i < LI_BATTERY_NUM; i++)
 					{
-						if((batt[i].B_Status & 0x3F) != 0)
+						if((batt[i].B_Status & 0x37) != 0)
 						{
 							battFaultFlag = 1;
 							break;
