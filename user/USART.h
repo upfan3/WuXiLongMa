@@ -36,11 +36,13 @@ void CRCcheck(u8 *pdat,u8 len);
  void onRecvFrame(PTRFUN1 pFun=NULL);
 bool onRecvCommon(PTRFUN1 pFun);
 void	onRecvModulebus(PTRFUN1 pFun);
+bool IsTxEmpty(void);          // 发送队列是否已全部发出
  void SetTail(u8 taii)
  {
 	   m_tail=taii;
  }	 
 };
+
 
 
 

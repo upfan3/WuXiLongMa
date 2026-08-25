@@ -396,7 +396,7 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 //————————————————————————————————
 //读取 Modbus 数据包解释
 //------------------------------------------------------------
-u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
+	u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 {
 	u8  Naddr=pdat[ADRR_FLAG]; //单元标识
 	u8  FuntionCode=pdat[FUNTION_CODE];//功能码
@@ -408,8 +408,8 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 //	    if(datlen>0)//长度
 //			{
 				
-//				   if(Naddr==1)//单元标识
-//					 {
+				   if(Naddr==1)//单元标识
+					 {
 						   if(FuntionCode==1)
 							 {
 							 }
@@ -756,7 +756,7 @@ u8 * ModbusDulewithData(u8 *pdat,u16 *plen)
 									}
 									
 							 }
-//					 }
+					 }
 //			}
 	
 	return psend;

@@ -212,7 +212,10 @@ void UsartPort::SendDataEx(u8 *pbuf,u16 len)
 	
 }
 
-
+bool UsartPort::IsTxEmpty(void)
+{
+    return m_psenddat->IsEmpty();
+}
 
 
 

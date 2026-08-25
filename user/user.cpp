@@ -596,8 +596,11 @@ void *DuleWithInverter(u8 *pdat, u16 *plen)
     }
 		u8 idx = slaveAddr - 0x01-0x1A;   // 从站地址01~0A → 台号0~9（1#~10#）
 		if(idx < 10)
+		{
 				PackInvData(idx, &inv);  // 把当前这台的6个量写入对应位置
 				PackInvDi(idx, &inv);
+		}
+
 		
     return NULL;
 }
@@ -679,8 +682,9 @@ void PackInvData(u16 idx, const Inverter_t *pInv)
     p[1] = pInv->Iac_out;   // 交流输出电流
     p[2] = pInv->P_out;     // 输出功率
     p[3] = pInv->Vdc_in;    // 直流输入电压
+		p[4] = pInv->Freq_in;   // 输入频率
     p[5] = pInv->Temp;      // 内部散热器温度
-    p[4] = pInv->Freq_in;   // 输入频率
+
 }
 
 void PackInvDi(u16 idx, const Inverter_t *pInv)

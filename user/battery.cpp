@@ -21,6 +21,7 @@ u32 prtotalBattdisCap = 0;
 s16 totalBattI = 0;  //0.1A
 u32 totalSOC = 10000;
 u32 totalSOH = 0;
+volatile u8 battTxBusy = 0;   // BMS串口发送忙标志：防止Uart_Task轮询截断写帧
 
 BattCapacity gbattCap;
 BattCapacity *pbattCap=&gbattCap;
@@ -977,9 +978,9 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 }
 	const u8 BattModbusCmdPoing[][5] = 
 {
-   {0x04, 0x00, 0x00, 0x00, 0x25},  // 一次获取全部实时数据（37个寄存器））
+   {0x03, 0x00, 0x00, 0x00, 0x25},  // 一次获取全部实时数据（37个寄存器））
    {0x03, 0x00, 0x3C, 0x00, 0x37},  // 参数（0x003C~0x0072，共55个寄存器）
-   {0x03, 0x00, 0x96, 0x00, 0x1E},  // 版本 SN码
+   {0x03, 0x00, 0x96, 0x00, 0x1E},  // 版本 SN码	
 };
 
 u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
@@ -988,6 +989,7 @@ u8 battSend[8]= {0};
 u8 BattNextFlag = 0;
 void GetBattCmd(u8 addr, u8 cmd)
 {
+	    if(battTxBusy) return;              // 写帧占用串口时跳过本轮轮询
     u16 tmp_crc = 0;
 
     // 构建Modbus RTU帧
@@ -1195,7 +1197,7 @@ void BmsWriteSingleReg(u8 addr, u16 reg, u16 val)
 // ===== 新增: BMS 批量写 (10H) =====
 void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
 {
-    if(count == 0 || count > 123) return;      // 0x10 数据区最多 123 寄存器
+    if(count == 0 || count > 123) return;
     u8 frame[255];
     u16 crc;
     frame[0] = addr;
@@ -1204,7 +1206,7 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
     frame[3] = startReg & 0xFF;
     frame[4] = (count >> 8) & 0xFF;
     frame[5] = count & 0xFF;
-    frame[6] = count * 2;                       // 字节数
+    frame[6] = count * 2;
     for(u8 i = 0; i < count; i++) {
         frame[7 + i*2]     = (vals[i] >> 8) & 0xFF;
         frame[7 + i*2 + 1] = vals[i] & 0xFF;
@@ -1213,8 +1215,18 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
     crc = count_CRC(frame, len);
     frame[len]     = crc & 0xFF;
     frame[len + 1] = crc >> 8;
+
+    battTxBusy = 1;                          // 占住BMS串口，轮询让路
     pusartBatt->SendDataEx(frame, len + 2);
+    u16 guard = 0;
+    while(!pusartBatt->IsTxEmpty())          // 等写帧完整发出
+    {
+        if(++guard >= 20000) break;          // 超时保险
+    }
+    vTaskDelay(pdMS_TO_TICKS(6));            // 收尾：末字节移位 + 485切回接收 + 帧间静默
+    battTxBusy = 0;
 }
+
 
 #define BATT_PARA_RANGE 100 //平台每电池参数数量 55参数1 + 15预留 + 30SN码
 #define BATT_PARA1      55    //电池参数1部分 SN码之前的参数

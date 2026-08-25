@@ -1038,36 +1038,7 @@ void OnTickAlarm(void)
 														
 									
 							}
-							
-							else if(gbattDownMod==3)//过压下电：母线高于58.00V断开，回落到57.00V以下恢复
-							{
-								if(*((u16 *)&gpSysData[DCVOLTAGE])>5800)//固定过压下电阈值58.00V
-								{
-									downflag=0x80;
-									 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
-									 {  
-										 addAlarm(BATTDOWN_ALARM,0,NO);
-											 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
-									 }
-									 if(gbattDownDelay==0)
-										pgh52c0->m_do._doBit.output2=1;//DO b2对于应OC11 电池下电
-								}
-								else
-								{  if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)//固定过压恢复电压57.00V
-											{
-												 pgh52c0->m_do._doBit.output2=0;//DO对于应DO11
-												downflag=0;
-												 if(gpAlarmbit->bit_BATTDOWN_ALARM ==1)
-												 {
-													 minusAlarm(BATTDOWN_ALARM,0,NO);
-													 gbattDownDelay=30;
-												 }
-												gpAlarmbit->bit_BATTDOWN_ALARM=0; 
-											}
-								}
-							}
-
-							
+					
 							else
 							{
 									pgh52c0->m_do._doBit.output2=0;//DO b2对于应DO10
@@ -1078,6 +1049,32 @@ void OnTickAlarm(void)
 								 gpAlarmbit->bit_BATTDOWN_ALARM=0; 
 								
 							}		
+							
+							if(*((u16 *)&gpSysData[DCVOLTAGE])>5800)//固定过压下电阈值58.00V
+							{
+								downflag=0x80;
+								 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
+								 {  
+									 addAlarm(BATTDOWN_ALARM,0,NO);
+										 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
+								 }
+								 if(gbattDownDelay==0)
+									pgh52c0->m_do._doBit.output2=1;//DO b2对于应OC11 电池下电
+							}
+							else
+							{
+								if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)//固定过压恢复电压57.00V
+										{
+											 pgh52c0->m_do._doBit.output2=0;//DO对于应DO11
+											downflag=0;
+											 if(gpAlarmbit->bit_BATTDOWN_ALARM ==1)
+											 {
+												 minusAlarm(BATTDOWN_ALARM,0,NO);
+												 gbattDownDelay=30;
+											 }
+											gpAlarmbit->bit_BATTDOWN_ALARM=0; 
+										}
+							}
 
               //电池供电故障
              if(ghadbattflag==0)	
@@ -1154,7 +1151,7 @@ void OnTickAlarm(void)
 					// 3. PACK高温 (BattWarning bits  
 					for(u8 i = 0; i < LI_BATTERY_NUM; i++)  
 					{  
-						if((batt[i].BattWarning & 0x2540) != 0)  
+						if((batt[i].BattWarning & 0x5300) != 0)  
 						{  
 							tempHighFlag = 1;  
 							break;  
@@ -1170,8 +1167,13 @@ void OnTickAlarm(void)
 					{
 						if((batt[i].B_Status & 0x37) != 0)
 						{
+							addAlarm(BATTSUPPLY_ALARM,i+1,BROKEN);
 							battFaultFlag = 1;
 							break;
+						}
+						else
+						{
+							minusAlarm(BATTSUPPLY_ALARM,i+1,BROKEN);
 						}
 					}
 					outAlarm[7] = battFaultFlag;

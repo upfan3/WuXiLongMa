@@ -26,7 +26,7 @@ void Swtmr1_Callback(void *parameter)
 	  if(genableTimeCount>0)
 			genableTimeCount--;//开机十秒内不读取AD值 
 
-			if(((gbattDownMod==2)||(gbattDownMod==3))&&(ModuleOnlineMessage[1]==0))//模块数在线数为0
+			if(((gbattDownMod==2))&&(ModuleOnlineMessage[1]==0))//模块数在线数为0
 			{
 				if(gbattDownCount>0)
 					gbattDownCount--;
