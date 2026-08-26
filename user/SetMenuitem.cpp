@@ -2506,6 +2506,7 @@ void InvData(Screen *pCurrentScreen)
 				*((u16 *)&pdisDisPlayData[6])=inv.Iac_out;
 				*((u16 *)&pdisDisPlayData[8])=inv.P_out;
 				*((u16 *)&pdisDisPlayData[10])=inv.Temp;
+				*((u16 *)&pdisDisPlayData[12])=inv.Vdc_in;
 }
 
 void SetBattData(Screen *pCurrentScreen)

@@ -1100,7 +1100,11 @@ void OnTickAlarm(void)
 		//										 
 		{
 			SetBattWarning();//锂电告警
-		}													
+		}										
+
+		{
+			SetInvWarning();//逆变器告警
+		}
 		
 
 		if((gWarnbit&0x007fffE0)!=0)//检查输入告警

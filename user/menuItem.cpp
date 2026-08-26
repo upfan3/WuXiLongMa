@@ -108,7 +108,7 @@ const u8 * ALarmList[]={(const u8 *)"ÎÞ",(const u8 *)"Êä³öµçÑ¹",(const u8 *)"µç³
 										 ,(const u8 *)"µç³ØÏÂµç",(const u8 *)"µç³Ø¹©µç"
 										
 										 ,(const u8 *)"ÃÅ½û",(const u8 *)"Ë®½þ",(const u8 *)"ÑÌÎí" ,(const u8 *)"·ÀÀ×"
-										 ,(const u8 *)"·ç»ú",(const u8 *)"»·¾³ÎÂ¶È"
+										 ,(const u8 *)"Äæ±äÆ÷",(const u8 *)"»·¾³ÎÂ¶È"
 										 ,(const u8 *)"ÊÐµçÊäÈë",(const u8 *)"Ïû·ÀÆô¶¯"
 										 ,(const u8 *)"·ÀÀ×¿ª¹Ø"
 										 ,(const u8 *)"µç³ØÈÛË¿",(const u8 *)"ÈÛË¿(1)",(const u8 *)"ÈÛË¿(2)",(const u8 *)"ÎÞ"//,(const u8 *)"½»Á÷Êä³ö"
@@ -123,8 +123,8 @@ const u8 * ALarmList[]={(const u8 *)"ÎÞ",(const u8 *)"Êä³öµçÑ¹",(const u8 *)"µç³
 										 ,(const u8 *)"BLVD",(const u8 *)"BattSupply"
 										
 										 ,(const u8 *)"Door",(const u8 *)"Water",(const u8 *)"Smog" ,(const u8 *)"SPD"
-										 ,(const u8 *)"FAN",(const u8 *)"A/C"
-										 ,(const u8 *)"ACInput",(const u8 *)"GD Input"
+										 ,(const u8 *)"INV",(const u8 *)"A/C"
+										 ,(const u8 *)"ACInput",(const u8 *)"Fire Start"
 										 ,(const u8 *)"SPD SW"
 										 ,(const u8 *)"Batt Fuse",(const u8 *)"LoadFuse(1)",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
                      ,NULL};
@@ -137,9 +137,11 @@ const u8 * ALarmnbList[]={(const u8 *)" ",(const u8 *)"1",(const u8 *)"2",(const
 
 
 const u8 * BehaviorList[]={(const u8 *)" ",(const u8 *)"¹ýµÍ",(const u8 *)"¹ý¸ß",(const u8 *)"Òì³£",(const u8 *)"¶Ï¿ª",(const u8 *)"ÏÂµç"										 
-										       ,(const u8 *)"¹ÊÕÏ", (const u8 *)"Í¨ÐÅ¹ÊÕÏ",(const u8 *)"Í£µç",(const u8 *)"¹©µç",(const u8 *)"µÍÑ¹",NULL,
+										       ,(const u8 *)"¹ÊÕÏ", (const u8 *)"Í¨ÐÅ¹ÊÕÏ",(const u8 *)"Í£µç",(const u8 *)"¹©µç",(const u8 *)"µÍÑ¹",(const u8 *)"ÊäÈë¹ýµÍ",
+														 (const u8 *)"ÊäÈë¹ý¸ß",(const u8 *)"ÎÂ¶ÈÒì³£",NULL,
 													 (const u8 *)" ",(const u8 *)" Low",(const u8 *)" High",(const u8 *)" Abnormal",(const u8 *)" OFF",(const u8 *)" Down"										 
-										       ,(const u8 *)" Fault", (const u8 *)" COMMError",(const u8 *)" AC OFF",(const u8 *)" PowerSupply",(const u8 *)" LowVolt",NULL};
+										       ,(const u8 *)" Fault", (const u8 *)" COMMError",(const u8 *)" AC OFF",(const u8 *)" PowerSupply",(const u8 *)" LowVolt",(const u8 *)" InLow",
+													(const u8 *)" InHigh",(const u8 *)" TempAbnormal",NULL};
 										
 
 void *AlarmMunklis[]={ALarmList,ALarmnbList,BehaviorList};
@@ -219,7 +221,7 @@ const u8 * ALarmList2[]={
                      ,NULL
                       ,(const u8 *)"Door",(const u8 *)"Water",(const u8 *)"Smog" ,(const u8 *)"SPD"
 										 ,(const u8 *)"FAN",(const u8 *)"A/C"
-										 ,(const u8 *)"ACInput",(const u8 *)"GD Input"
+										 ,(const u8 *)"ACInput",(const u8 *)"Fire Start"
 										 ,(const u8 *)"SPD SW"
 										 ,(const u8 *)"Batt Fuse",(const u8 *)"LoadFuse(1)",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
                      ,NULL};
@@ -725,7 +727,7 @@ u8 setMenu(Item **ppItem)
 			else if(ppItem==&pINVMenu)//Äæ±äÆ÷½çÃæ
 			{
 				pINVMenu=pdisPlayItem;
-				for(u8 i=0;i<12;i++)
+				for(u8 i=0;i<14;i++)
 				{
 					pdisDisPlayData[i]=0;
 				}
@@ -733,12 +735,13 @@ u8 setMenu(Item **ppItem)
 				
 				   if(pINVMenu!=NULL)
 			 {
-						SetScreenItem(pINVMenu,   (u8 *)"½»Á÷ÊäÈëµçÑ¹   %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[0],0,SCREEN_TWO_BYTE);
+						SetScreenItem(pINVMenu,   (u8 *)"Ö±Á÷ÊäÈëµçÑ¹  %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[12],0,SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,    (u8 *)"½»Á÷ÊäÈëµçÑ¹   %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[0],0,SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,    (u8 *)"½»Á÷ÊäÈëÆµÂÊ  %F.1Hz",    (u8 *)"InFreq  %%F.1Hz", &pdisDisPlayData[2],0,SCREEN_TWO_BYTE); 
 					  SetScreenItem(NULL,    (u8 *)"½»Á÷Êä³öµçÑ¹ %F.1V",     (u8 *)"OutVol %F.1V",   &pdisDisPlayData[4],0,SCREEN_TWO_BYTE); 
-				    SetScreenItem(NULL,    (u8 *)"½»Á÷Êä³öµçÁ÷  %F.1A",     (u8 *)"OutCurr  %F.1A",   &pdisDisPlayData[6],0,SCREEN_TWO_BYTE); 	
-						SetScreenItem(NULL,    (u8 *)"Êä³ö¹¦ÂÊ  %F.1KW",     (u8 *)"OutPower   %F.1KW",   &pdisDisPlayData[8],0,SCREEN_TWO_BYTE); 	
-				    SetScreenItem(NULL,    (u8 *)"É¢ÈÈÆ÷ÎÂ¶È %F.1¡æ",     (u8 *)"HeatsinkTemp %F.1¡æ",   &pdisDisPlayData[10],0,SCREEN_TWO_BYTE); 	
+				    SetScreenItem(NULL,    (u8 *)"½»Á÷Êä³öµçÁ÷   %F.1A",     (u8 *)"OutCurr  %F.1A",   &pdisDisPlayData[6],0,SCREEN_TWO_BYTE); 	
+						SetScreenItem(NULL,    (u8 *)"Êä³ö¹¦ÂÊ      %F.1KW",     (u8 *)"OutPower   %F.1KW",   &pdisDisPlayData[8],0,SCREEN_TWO_BYTE); 	
+				    SetScreenItem(NULL,    (u8 *)"É¢ÈÈÆ÷ÎÂ¶È   %F.1¡æ",     (u8 *)"HeatsinkTemp %F.1¡æ",   &pdisDisPlayData[10],0,SCREEN_TWO_BYTE); 	
 						SetScreenItem(NULL);
 				 		 return 1;
 			 }

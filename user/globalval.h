@@ -276,7 +276,7 @@ enum AlarmType
 	 WATER_INVASION,//水侵      21  //26
 	 SMOKE,//烟雾               22  //27
 	 SPD,//防雷                 23  //20
-	 FAN,//风机                 24
+	 INV,//逆变器 //风机                 24
 	 ENVTEMP,//环境温度                  25  //23
 	 ACINPUT,//市电输入         26  //21
 	 OILINPUT,//消防  //油机输入        27  //22
@@ -556,6 +556,9 @@ enum AlarmBehavior
 	   OVER_DHG, //过放
 	   OVER_CHG, //过充
 	   VOLT_DIFF_OVER,//电压差大
+		 INPUT_LOW,//输入过低
+		 INPUT_HIGH,//输入过高
+		 TEMP_UNNOMAL,//温度异常
 	   MAX_BEH
 };
 
@@ -874,6 +877,7 @@ void SetBattData(Screen *pCurrentScreen);
 void Inv_SetTestData(void);
 void PackInvData(u16 idx, const Inverter_t *pInv);
 void PackInvDi(u16 idx, const Inverter_t *pInv);
+void SetInvWarning(void);
 
 //任务函数
 void CAN_Task(void * pvParameters); 	//CAN接口任务		

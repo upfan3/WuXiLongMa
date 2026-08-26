@@ -690,48 +690,62 @@ void PackInvData(u16 idx, const Inverter_t *pInv)
 void PackInvDi(u16 idx, const Inverter_t *pInv)
 {
     if(idx >= 10) return;
-    invDiData[idx] = pInv->DI_status;   // 每台只存16位告警字
+    invDiData[idx] = (u16)((pInv->DI_status & 0x03FF) << 5);   // 每台只存16位告警字
 }
 
-
-/**
- * @brief 逆变器测试数据填充函数
- * @note  模拟平台读到一组"正常状态"的逆变器数据，量级与真实一致
- */
-void Inv_SetTestData(void)
+void SetInvWarning(void)
 {
-    // ---------- 模拟量 AI（寄存器0~7，单位 0.1）----------
-    inv.Vdc_in    = 3840;   // 直流输入电压 384.0V
-    inv.Vac_in    = 2350;   // 交流输入电压 235.0V
-    inv.Freq_in   = 500;    // 交流输入频率 50.0Hz
-    inv.Vac_out   = 2300;   // 交流输出电压 230.0V
-    inv.Iac_out   = 120;    // 交流输出电流 12.0A
-    inv.P_out     = 28;     // 输出功率 2.8KW（230V×12A≈2.76KW 自洽）
-    inv.Load_rate = 280;    // 输出负载率 28.0%
-    inv.Temp      = 480;    // 内部散热器温度 48.0℃
+    // 1. 直流输入过高
+    static u8 prInvDC_Over = 0;
+    if(inv.Alarm_DC_Over == 1 && prInvDC_Over == 0)
+    {
+        addAlarm(INV, 0, INPUT_HIGH);
+        prInvDC_Over = 1;
+    }
+    else if(inv.Alarm_DC_Over == 0 && prInvDC_Over == 1)
+    {
+        minusAlarm(INV, 0, INPUT_HIGH);
+        prInvDC_Over = 0;
+    }
 
-    // ---------- 开关量 DI（寄存器8，按位组合）----------
-    // bit0=AC主供(1) | bit1=逆变输出(0) | bit2=正常(0)，其余告警位全0
-    inv.DI_status = 0x01020;
+    // 2. 直流输入过低
+    static u8 prInvDC_Low = 0;
+    if(inv.Alarm_DC_Low == 1 && prInvDC_Low == 0)
+    {
+        addAlarm(INV, 0, INPUT_LOW);
+        prInvDC_Low = 1;
+    }
+    else if(inv.Alarm_DC_Low == 0 && prInvDC_Low == 1)
+    {
+        minusAlarm(INV, 0, INPUT_LOW);
+        prInvDC_Low = 0;
+    }
 
-    // ---------- 解析位（寄存器9~13，与 DI_status 保持一致）----------
-    inv.PowerSupplyMode = (inv.DI_status >> 0) & 0x01;  // 1=AC主供
-    inv.WorkState       = (inv.DI_status >> 1) & 0x01;  // 0=逆变输出
-    inv.LoadState       = (inv.DI_status >> 2) & 0x01;  // 0=正常
-    inv.Alarm_AC_Over   = (inv.DI_status >> 3) & 0x01;
-    inv.Alarm_AC_Low    = (inv.DI_status >> 4) & 0x01;
-    inv.Alarm_DC_Over   = (inv.DI_status >> 5) & 0x01;
-    inv.Alarm_DC_Low    = (inv.DI_status >> 6) & 0x01;
-    inv.Inv_State       = (inv.DI_status >> 7) & 0x01;
-    inv.Inv_RunState    = (inv.DI_status >> 8) & 0x01;  // 0=开启
-    inv.Alarm_Temp      = (inv.DI_status >> 9) & 0x01;
+    // 3. 逆变器告警
+    static u8 prInvState = 0;
+    if(inv.Inv_State == 1 && prInvState == 0)
+    {
+        addAlarm(INV, 0, UNNOMAL);
+        prInvState = 1;
+    }
+    else if(inv.Inv_State == 0 && prInvState == 1)
+    {
+        minusAlarm(INV, 0, UNNOMAL);
+        prInvState = 0;
+    }
 
-    // ---------- 版本号 ----------
-    inv.VersionHigh = 1;    // V1.0
-    inv.VersionLow  = 0;
-
-    // feed 1# inverter test data into invModbusData (regs 660~665)
-    PackInvData(0, &inv);
-		PackInvDi(0, &inv);
+    // 4. 温度高
+    static u8 prInvTemp = 0;
+    if(inv.Alarm_Temp == 1 && prInvTemp == 0)
+    {
+        addAlarm(INV, 0, TEMP_UNNOMAL);
+        prInvTemp = 1;
+    }
+    else if(inv.Alarm_Temp == 0 && prInvTemp == 1)
+    {
+        minusAlarm(INV, 0, TEMP_UNNOMAL);
+        prInvTemp = 0;
+    }
 }
+
 
