@@ -7,11 +7,11 @@ void Net_Task(void * pvParameters);
 void AD_Task(void * pvParameters);
 void Uart_Task(void * pvParameters);
 void AC_PEAK_Task(void * pvParameters);
-
+void Batt_Task(void * pvParameters);
 //static TimerHandle_t Swtmr1_Handle=NULL;
 
 //static TimerHandle_t Swtmr2_Handle=NULL;
-
+SemaphoreHandle_t gBmsTxMutex = NULL;   // BMS串口发送互斥信号量
 
 //u8 *strDatatype=NULL;
 //u8 *strVer=NULL;
@@ -54,7 +54,8 @@ int main(void)
 	
    InitData();
 
-							
+		gBmsTxMutex = xSemaphoreCreateMutex();
+					
 	   	
 	       xTaskCreate(SCREEN_Task, (const char *)"OLED", 256, NULL, tskIDLE_PRIORITY + 6, NULL);
          xTaskCreate(CAN_Task, (const char *)"CAN", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY +5, NULL);
@@ -62,7 +63,8 @@ int main(void)
 	       xTaskCreate(Net_Task, (const char *)"Net", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 3, NULL);
    		   xTaskCreate(Monitor_Task, (const char *)"MONITOR", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, NULL);
 		     xTaskCreate(PORT_Task, (const char *)"PORT", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, NULL);
-	       
+				 xTaskCreate(Batt_Task, (const char *)"Batt", 256, NULL, tskIDLE_PRIORITY + 5, NULL);
+
 			   
          
 		    vTaskStartScheduler();

@@ -8,11 +8,11 @@ const u8 Ver[]="h52c0_v01";
 
 
 //双字节参数
-u16 gSetfloatV=5350;           //浮充电压        54V
-u16 gSetequalV=5640;           //均充电压        56.4V
+u16 gSetfloatV=5520;           //浮充电压        54V
+u16 gSetequalV=5700;           //均充电压        56.4V
 u16 gtestV=4900;               //放电测试电压    48V
 u16 gSetBattLimitPerC=10;      //电池限流系数    0.1
-u16 gSetBattC=300;             //电池容量        300AH
+u16 gSetBattC=200;             //电池容量        300AH
 u16 gSetStartBRI=5;            //均充启动系数     0.05C 
 u16 gSetEndBRI=1;              //均充结束系数          0.01C
 u16 gstartdelay=1;             //均充启动延时      1
@@ -86,6 +86,7 @@ u16 recoverV4=5000;
 u16 ipPort=5210;	
 u16 recoverbat=5000;	
 u16 goutPutOwrV=4800;
+
 
 u16 gk[4]={102,102,102,102};
 u16 gBattDisCap = 100 ; //电池测试放电电量10Ah

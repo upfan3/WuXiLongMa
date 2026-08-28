@@ -605,11 +605,11 @@ void h52c0::  GetAdc(void)
 					 *((s16 *)&gpSysData[HUMIDITY])=0;
 				 }
 
-        *((s16 *)&gpSysData[TOTAL_BATTI])=m_result[2];
-	      //if(battGroud==2)//若选择两个电池组，则把电池2电流也加到总电池电流中
-				*((s16 *)&gpSysData[TOTAL_BATTI])+=m_result[4];
+//        *((s16 *)&gpSysData[TOTAL_BATTI])=m_result[2];
+//	      //if(battGroud==2)//若选择两个电池组，则把电池2电流也加到总电池电流中
+//				*((s16 *)&gpSysData[TOTAL_BATTI])+=m_result[4];
 
-   
+//   
 }
 
 

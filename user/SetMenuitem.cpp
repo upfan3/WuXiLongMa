@@ -2548,12 +2548,24 @@ void SetBattData(Screen *pCurrentScreen)
 		 }
 		 
 	 }
+	 else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_plink==&pdisDisPlayData[6])
+	 {
+		 if(genterflag==1)
+		 {
+				genterflag=0;
+				pvSocBattSet=*((u16 *)&pdisDisPlayData[6]);
+//				u16 val = batt[battID[0]-1].B_SOC_PvSet / 100;
+//				BmsWriteMultiReg(battID[0],0x0070,1,&val);   // ¡Á100Á¿¸Ù ¡ú BMS UINT8 0~100
+		 }
+		 
+	 }
 
 	 	if(pCurrentScreen->m_EnterStatus != 3)
 	{
 		*((u16 *)&pdisDisPlayData[0]) = batt[battID[0]-1].Batt_UV_protuct;
 		*((u16 *)&pdisDisPlayData[2]) = batt[battID[0]-1].Batt_UV_recover;
 		*((u16 *)&pdisDisPlayData[4]) = batt[battID[0]-1].B_SOC_Set;
+		*((u16 *)&pdisDisPlayData[6]) = pvSocBattSet;
 	}
 }
 

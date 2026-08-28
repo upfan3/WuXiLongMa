@@ -1,6 +1,7 @@
 #include "battery.h"
 #include "globalval.h"
 
+
 #define  BATT_ONLINE_DELAT 90
 
 #define BATTCOMM_SOI 0x7E
@@ -9,6 +10,8 @@
 #define BATT_MAX_NUM LI_BATTERY_NUM
 #define BATTERY_START_ADDR 1
 #define SINGLE_HEX_FRAME_LENGTH 400   //原来64
+
+
 
 //u8 battMap[LI_BATTERY_NUM];
 u8 onlineNum=6,checkflag=1,pronlineNum=4;
@@ -21,6 +24,9 @@ u32 prtotalBattdisCap = 0;
 s16 totalBattI = 0;  //0.1A
 u32 totalSOC = 10000;
 u32 totalSOH = 0;
+
+u16 pvSocBattSet =95;
+static u8 battIRecv[LI_BATTERY_NUM] = {0};   // 各电池电流数据是否已收到
 volatile u8 battTxBusy = 0;   // BMS串口发送忙标志：防止Uart_Task轮询截断写帧
 
 BattCapacity gbattCap;
@@ -319,7 +325,7 @@ void detectBatteryOnline(void)
 					 
 			}
 			
-//			onlineNum = onlineCount;
+			onlineNum = onlineCount;
 //			battID[1] = onlineNum;
 //			pronlineNum = onlineCount;
 			
@@ -360,21 +366,21 @@ void detectBatteryOnline(void)
 
 void SetBattWarning(void)
 {
-	   AlarmType WarnType[12]={ 
+	   AlarmType WarnType[11]={ 
 			                        ENVTEMP         ,ENVTEMP           ,BATT_CELL_VOLT   ,
 		                          BATT_CELL_VOLT  ,BATTSUPPLY_ALARM  ,BATTSUPPLY_ALARM ,
-		                          BATTDOWN_ALARM  ,BATTDOWN_ALARM    ,BATTDOWN_ALARM   ,  
+		                          BATTDOWN_ALARM    ,BATTDOWN_ALARM   ,  
 		                          BATTSOC         ,BATTDOWN_ALARM    ,BATT_COM
 		                        };
- AlarmBehavior Behavior[12]={ HIGH_    ,LOW_      ,HIGH_    , 
+ AlarmBehavior Behavior[11]={ HIGH_    ,LOW_      ,HIGH_    , 
 	                            LOW_     ,HIGH_     ,LOW_     ,
-	                            SHORT    ,OVER_DHG  ,OVER_CHG , 
+	                            OVER_DHG  ,OVER_CHG , 
 	                            LOW_     ,VOLT_DIFF_OVER 			,BROKEN
                              };
-		       u32 WarnCode[12]={ 
+		       u32 WarnCode[11]={ 
 						                  ENVTEMP_TEMP_HIGH  ,ENVTEMP_TEMP_LOW ,BATT_CELL_VOLT_HIGH ,
 					                    BATT_CELL_VOLT_LOW ,BATT_VOLT_HIGH   ,BATT_VOLT_LOW       ,
-					                    BATT_SHORT         ,BATT_OVER_DHG    ,BATT_OVER_CHG       ,
+					                    BATT_OVER_DHG    ,BATT_OVER_CHG       ,
 					                    BATT_SOC_LOW       ,BATT_VOLT_DIFF_OVER,BATT_COM_BROKEN
 					                  };
 			
@@ -477,11 +483,11 @@ void SetBattWarning(void)
 			}
 }
 
-
+bool synflag = 0;
 void calculateTotalData(void)
 { //static u8 vailbat = 0;
-	  		   if(recvBattCount[0] >= onlineNum)  //轮询完所有模块后，计算总值
-					 {
+
+						recvBattCount[0] = 0;
 				     totalBattI=0;
 					   totalSOC = 0;
              totalSOH = 0;
@@ -502,7 +508,7 @@ void calculateTotalData(void)
 								 
 							 }
 							 
-							 
+							  *((s16 *)&gpSysData[TOTAL_BATTI]) += totalBattI;
 							  totalSOC=totalSOC/totalSOH;
 							 
 //							  if(vailbatCount>0)
@@ -511,9 +517,8 @@ void calculateTotalData(void)
 //								}
 							 
 							 
-							  recvBattCount[0]=0;
 							 
-					  }
+					  
 				
 }
 
@@ -978,7 +983,7 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 }
 	const u8 BattModbusCmdPoing[][5] = 
 {
-   {0x03, 0x00, 0x00, 0x00, 0x25},  // 一次获取全部实时数据（37个寄存器））
+   {0x03, 0x00, 0x00, 0x00, 0x28},  // 一次获取全部实时数据（37个寄存器））
    {0x03, 0x00, 0x3C, 0x00, 0x37},  // 参数（0x003C~0x0072，共55个寄存器）
    {0x03, 0x00, 0x96, 0x00, 0x1E},  // 版本 SN码	
 };
@@ -989,47 +994,61 @@ u8 battSend[8]= {0};
 u8 BattNextFlag = 0;
 void GetBattCmd(u8 addr, u8 cmd)
 {
-	    if(battTxBusy) return;              // 写帧占用串口时跳过本轮轮询
     u16 tmp_crc = 0;
-
-    // 构建Modbus RTU帧
-    // 帧格式: [地址][功能码][起始地址高][起始地址低][数据个数高][数据个数低][CRC低][CRC高]
-    battSend[0] = addr;                    // 逆变器地址
-    battSend[1] = BattModbusCmdPoing[cmd][0]; // 功能码 (0x03)
-    battSend[2] = BattModbusCmdPoing[cmd][1]; // 起始地址高字节
-    battSend[3] = BattModbusCmdPoing[cmd][2]; // 起始地址低字节
-    battSend[4] = BattModbusCmdPoing[cmd][3]; // 数据个数高字节
-    battSend[5] = BattModbusCmdPoing[cmd][4]; // 数据个数低字节
-
-    // 计算CRC校验 (对前6个字节)
+    battSend[0] = addr;
+    battSend[1] = BattModbusCmdPoing[cmd][0];
+    battSend[2] = BattModbusCmdPoing[cmd][1];
+    battSend[3] = BattModbusCmdPoing[cmd][2];
+    battSend[4] = BattModbusCmdPoing[cmd][3];
+    battSend[5] = BattModbusCmdPoing[cmd][4];
     tmp_crc = count_CRC(battSend, 6);
-    battSend[6] = tmp_crc & 0x00ff;        // CRC低字节 (低位在前)
-    battSend[7] = tmp_crc >> 8;            // CRC高字节 (高位在后)
+    battSend[6] = tmp_crc & 0x00ff;
+    battSend[7] = tmp_crc >> 8;
 
-    // 发送8字节的Modbus RTU命令
+    if(gBmsTxMutex == NULL) return;
+    if(xSemaphoreTake(gBmsTxMutex, 0) != pdTRUE)   // 非阻塞，拿不到就跳过本轮轮询
+        return;
     pusartBatt->SendDataEx(battSend, 8);
+    u16 guard = 0;
+    while(!pusartBatt->IsTxEmpty()) {              // 等读帧发完再释放锁
+        if(++guard >= 20000) break;
+    }
+    vTaskDelay(pdMS_TO_TICKS(3));
+    xSemaphoreGive(gBmsTxMutex);
 }
+
+
 
 void BatModbusCmdPolling(void)
 {
-    static u8 battAddr = BATTERY_START_ADDR;  // 电池地址 1~6
-    static u8 cmd = 0;                         // 命令索引 0~5
-    u8 cmdMaxNum = sizeof(BattModbusCmdPoing) / sizeof(BattModbusCmdPoing[0]);
+    static u8 battAddr = BATTERY_START_ADDR;
+    static u8 cmd = 0;
 
-    GetBattCmd(battAddr, cmd);   // 发送Modbus RTU命令
-    BattNextFlag = cmd;          // 记录当前命令，DuleWithBatt接收时使用
+    GetBattCmd(battAddr, cmd);
+    BattNextFlag = cmd;
 
-    cmd++;
-    if(cmd >= cmdMaxNum)
+    battAddr++;
+    if(battAddr > LI_BATTERY_NUM)        // 6个电池都发完
     {
-        cmd = 0;
-        battAddr++;
-        if(battAddr > LI_BATTERY_NUM)   // 6个电池轮完一圈，回到第1个
+        if(cmd == 0)     // ← 在 cmd++ 之前判断：当前刚发完 cmd=0 的6个电池
         {
-            battAddr = BATTERY_START_ADDR;
+            // 统计本轮(cmd=0)收到的6个电池电流
+            s16 sum = 0;
+            for(u8 k = 0; k < LI_BATTERY_NUM; k++)
+                if(battIRecv[k]) sum += batt[k].Ibus / 10;
+            totalBattI = sum;
+            synflag = 1;
+            for(u8 k = 0; k < LI_BATTERY_NUM; k++)
+                battIRecv[k] = 0;
         }
+
+        battAddr = BATTERY_START_ADDR;
+        cmd++;
+        if(cmd >= 3) cmd = 0;
     }
 }
+
+
 
 void DuleWithBatt(u8 *pdat, u16 *plen)
 {
@@ -1156,6 +1175,9 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
             batt[slaveAddr - 1].CellTempMax = tMax;
             batt[slaveAddr - 1].CellTempMin = (tMin == 0xFFFF) ? 0 : tMin;
         }
+				
+				battIRecv[slaveAddr - 1] = 1;   // 标记该电池电流已收到（仅cmd=0实时数据更新Ibus时标记）
+				
     }
 		
 		if(BattNextFlag==1)
@@ -1194,7 +1216,6 @@ void BmsWriteSingleReg(u8 addr, u16 reg, u16 val)
     pusartBatt->SendDataEx(frame, 8);  
 }
 
-// ===== 新增: BMS 批量写 (10H) =====
 void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
 {
     if(count == 0 || count > 123) return;
@@ -1216,16 +1237,21 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
     frame[len]     = crc & 0xFF;
     frame[len + 1] = crc >> 8;
 
-    battTxBusy = 1;                          // 占住BMS串口，轮询让路
+    // 获取BMS串口互斥锁：平台写帧与轮询读帧互斥
+    if(gBmsTxMutex == NULL) return;
+    if(xSemaphoreTake(gBmsTxMutex, pdMS_TO_TICKS(100)) != pdTRUE)
+        return;                          // 拿不到锁（100ms超时）就放弃本次写
+
     pusartBatt->SendDataEx(frame, len + 2);
     u16 guard = 0;
-    while(!pusartBatt->IsTxEmpty())          // 等写帧完整发出
-    {
-        if(++guard >= 20000) break;          // 超时保险
+    while(!pusartBatt->IsTxEmpty()) {    // 等写帧完整发出
+        if(++guard >= 20000) break;
     }
-    vTaskDelay(pdMS_TO_TICKS(6));            // 收尾：末字节移位 + 485切回接收 + 帧间静默
-    battTxBusy = 0;
+    vTaskDelay(pdMS_TO_TICKS(6));        // 末字节移位 + 485切接收 + 帧间静默
+
+    xSemaphoreGive(gBmsTxMutex);         // 释放锁
 }
+
 
 
 #define BATT_PARA_RANGE 100 //平台每电池参数数量 55参数1 + 15预留 + 30SN码

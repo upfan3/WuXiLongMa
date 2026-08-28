@@ -33,6 +33,8 @@
 #include "monitor.h"
 
 
+#include "FreeRTOS.h"
+#include "semphr.h"
 
 #define AD_PARA0 0x80 
 #define AD_PARA  0x0100
@@ -105,7 +107,7 @@
 #define ALARM_RECORD_LEN 2000
 #define ENERGY_DATE_RECORD_LEN 48
 #define DIS_BATT_RECORD_LEN 10
-#define PARA_FLAG 0x4545
+#define PARA_FLAG 0x4747
 #define TURN_TIME 3600
 
 #define SOI        0x7E
@@ -551,14 +553,11 @@ enum AlarmBehavior
 	   STOP_SUPPLY,//到期
 	   OVER_LOAD,//RECOVER_SUPPLY, //恢复
 	   LOW_VOLT,//低压
-	   FLASH_BROKEN,
-	   SHORT,    //短路
+		 INPUT_HIGH,    //输入过高
+	   TEMP_UNNOMAL,//温度异常
 	   OVER_DHG, //过放
 	   OVER_CHG, //过充
 	   VOLT_DIFF_OVER,//电压差大
-		 INPUT_LOW,//输入过低
-		 INPUT_HIGH,//输入过高
-		 TEMP_UNNOMAL,//温度异常
 	   MAX_BEH
 };
 
@@ -673,7 +672,6 @@ typedef struct
 	u16 Batt_UV_recover;//电池组欠压恢复
 	
 	u16 B_SOC_Set;//SOC阈值设置
-	
 	
 }Battery;
 
@@ -1124,5 +1122,11 @@ extern u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
 extern u32 MAlarm_TempH;  // 模块过温告警
 extern u16 invModbusData[60];
 extern u16 invDiData[10];
+extern SemaphoreHandle_t gBmsTxMutex;
+extern s16 totalBattI;
+extern bool synflag;
+extern u8 onlineNum;
+extern u16 pvSocBattSet;
+
 
 #endif

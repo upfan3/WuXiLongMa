@@ -26,6 +26,8 @@ u32 powrlimitB; /*BÏàÏŞÁ÷Öµ**/
 u32 powrlimitC; /*CÏàÏŞÁ÷Öµ**/
 ;
 
+u32 adjSetV = 51000;	
+
 Monitor::Monitor()
 {
 }
@@ -64,7 +66,7 @@ void Monitor::MonitorOnTick(void *prule)
 		((CanRuleLn *)prule)->SetModuleOnOff(BROADCAST, MODULE_0N); // µÚÒ»ÔËĞĞÊ±´ò¿ªËùÓĞÄ£¿é
 	}
 
-	SetVPara(prule);
+	//SetVPara(prule);
 
 	LimitI(prule);
 
@@ -479,13 +481,14 @@ void Monitor::ChargeConversionAndSleepOnSec(void) // Ã¿ÃëÉèÓÃ±¾º¯ÊıÒ»´Î
 	}
 }
 
+u32 maxfloaV;
+u32 maxequalV;
 void Monitor::SetVPara(void *prule) // ¸¡¾ù³äÎÂ¶È²¹³¢£¬´í·å´ïµ½·ÅµçÉî¶ÈÊ±¸ú×Ùµç³ØµçÑ¹
 {
-	static s16 disVtmp = 0;
-	static u16 saveBattV;
+
 	s16 distmp = *((s16 *)(&gpSysData[ENV_TEMP]));
 
-	((CanRuleLn *)prule)->m_vfloat = (u32)(gSetfloatV * 10);
+	 maxfloaV = (u32)(gSetfloatV * 10);
 	if (gtmpCompEn == 1) // ÎÂ¶È²¹³¥Ê¹ÄÜ,²¹³¥¸¡³äµçÑ¹
 	{
 		u16 tmpV;
@@ -498,10 +501,10 @@ void Monitor::SetVPara(void *prule) // ¸¡¾ù³äÎÂ¶È²¹³¢£¬´í·å´ïµ½·ÅµçÉî¶ÈÊ±¸ú×Ùµç³
 			tmpC = -2000; // ×îµÍ±£³¥²»µÍÓÚ5¶È£¬²»µÍÓÚ5¶È°´5¶È
 
 		tmpV = gSetfloatV * 10 - tmpC * gtmpFactor16 / 100;
-		((CanRuleLn *)prule)->m_vfloat = (u32)(tmpV);
+		maxfloaV = (u32)(tmpV);
 	}
 
-	((CanRuleLn *)prule)->m_vequal = (u32)(gSetequalV * 10);
+	maxequalV = (u32)(gSetequalV * 10);
 	if (gtmpCompEn == 1) // ÎÂ¶È²¹³¥Ê¹ÄÜ,²¹³¥¾ù³äµçÑ¹
 	{
 		u16 tmpV;
@@ -514,9 +517,11 @@ void Monitor::SetVPara(void *prule) // ¸¡¾ù³äÎÂ¶È²¹³¢£¬´í·å´ïµ½·ÅµçÉî¶ÈÊ±¸ú×Ùµç³
 			tmpC = -2000; // ×îµÍ±£³¥²»µÍÓÚ5¶È£¬²»µÍÓÚ5¶È°´5¶È
 
 		tmpV = gSetequalV * 10 - tmpC * gtmpFactor16 / 100;
-		((CanRuleLn *)prule)->m_vequal = (u32)(tmpV);
+		maxequalV = (u32)(tmpV);
 	}
 
+	
+/*
 	u16 disbattC = gdisDeep * gSetBattC / 1000;
 	if ((gWorkShiftMode == 1) && (gAcFlag == 1))
 	{
@@ -558,6 +563,8 @@ void Monitor::SetVPara(void *prule) // ¸¡¾ù³äÎÂ¶È²¹³¢£¬´í·å´ïµ½·ÅµçÉî¶ÈÊ±¸ú×Ùµç³
 	{
 		m_limitBattDischargeflag = 0;
 	}
+	
+	*/
 }
 
 void Monitor::LimitI(void *prule)
@@ -635,6 +642,117 @@ void Monitor::LimitI(void *prule)
 		}
 	}
 
+	
+	if (*((u16 *)&gpSysData[LOADCURR]) > (*m_pbattI))
+	{
+		(*m_ploadI) = *((u16 *)&gpSysData[LOADCURR]) - (*m_pbattI);
+	}
+	else
+		(*m_ploadI) = 0;
+	
+	
+  gSetLimitI = (gSetBattC / 1) * ((s16)gSetBattLimitPerC) / 10;	
+	
+	
+	
+	 SetVPara(prule);  
+	
+	
+	u32 limitV =0;
+	
+	if(m_workStatusModeFlag == FLOAT_MOD){
+		 limitV = maxfloaV;
+	}else if(m_workStatusModeFlag == EQUAL_MOD){
+		 limitV = maxequalV;
+	}
+		
+	
+
+	static s32 disVtmp = 0;
+	if(synflag)
+	{
+			synflag = 0;
+			*((s16 *)&gpSysData[TOTAL_BATTI]) = totalBattI;
+			// SOC Í£³äÅĞ¶¨£ºÈ«²¿ÔÚÏßµç³Ø >Éè¶¨Öµ(95%)Í£³ä£¬È«²¿ <90% »Ö¸´
+			static u8 stopCharge = 0;
+			u8 allAbove95 = 1;
+			u8 allBelow90 = 1;
+			u8 onlineCnt = 0;                       // Í³¼ÆÔÚÏßµÄµç³ØÊı
+			for(u8 i = 0; i < LI_BATTERY_NUM; i++)
+			{
+					if(batt[i].Nexttime == 0) continue; // µôÏß/Ã»½Ó£¬Ìø¹ı
+					onlineCnt++;
+					if(batt[i].B_SOC < pvSocBattSet)  allAbove95 = 0;
+					if(batt[i].B_SOC >= 90)           allBelow90 = 0;
+			}
+
+		 if( onlineCnt > 0)
+			{
+					if(allAbove95)      stopCharge = 1;   // È«²¿ÔÚÏßµç³Ø ¡İ95% ¡ú Í£³ä
+					else if(allBelow90) stopCharge = 0;   // È«²¿ÔÚÏßµç³Ø <90% ¡ú »Ö¸´
+			}
+
+			// ÓĞĞ§ÏŞÁ÷µã£ºÍ£³äÊ±=0
+			s32 effLimitI = stopCharge ? 0 : gSetLimitI;
+
+			//  °´Æ«²î·Ö¼¶µ÷Ñ¹
+			s32 err = (*m_pbattI) - effLimitI;   // Æ«²î(0.1A)
+
+			
+			if(err > 0)   // Êµ¼ÊµçÁ÷ > Ä¿±ê ¡ú ½µÑ¹
+			{
+					if(err > 50)        // Æ«²î > 5A ¡ú µ÷ 50mV
+					{
+							if((disVtmp - 200 + adjSetV) > 47500)   // ÏÂÏŞ±£»¤
+									disVtmp -= 200;
+					}
+					else                // Æ«²î 0.1~5A ¡ú µ÷ 10mV
+					{
+							if((disVtmp - 10 + adjSetV) > 47500)
+									disVtmp -= 10;
+					}
+			}
+			else if(err < 0)  // Êµ¼ÊµçÁ÷ < Ä¿±ê ¡ú ÉıÑ¹
+			{
+					if((-err) > 50)     // Æ«²î > 5A ¡ú µ÷ 50mV
+					{
+							if((disVtmp + 200 + adjSetV) <= limitV)   // ÉÏÏŞ±£»¤
+									disVtmp += 200;
+					}
+					else                // Æ«²î 0.1~5A ¡ú µ÷ 10mV
+					{
+							if((disVtmp + 10 + adjSetV) <= limitV)
+									disVtmp += 10;
+					}
+			}
+
+			// Ç¯Î»µ½ limitV
+			u32 tmpp = (adjSetV + disVtmp);
+			if((*m_pbattI) > -5)//³äµçÊ±
+			{
+				if(tmpp < limitV) {
+						((CanRuleLn *)prule)->m_vfloat = tmpp;
+						((CanRuleLn *)prule)->m_vequal = tmpp;
+				}
+				else if(tmpp > limitV) {
+						((CanRuleLn *)prule)->m_vfloat = limitV;
+						((CanRuleLn *)prule)->m_vequal = limitV;
+				}
+			}
+			else//·Åµç
+			{
+						((CanRuleLn *)prule)->m_vfloat = limitV;
+						((CanRuleLn *)prule)->m_vequal = limitV;
+			}
+
+	}
+
+
+	
+
+	
+	
+/*	
 	if ((gWorkShiftMode == 1) && (gAcFlag == 1)) // Ê¹ÄÜ´í·å
 	{
 
@@ -969,7 +1087,7 @@ void Monitor::LimitI(void *prule)
 													}
 												}
 											}
-									}
+									}´Ó1 
 								}
 							}
 							else // mIÖØĞÂÉèÖÃÏŞÁ÷ÖµÖĞ²»Ğ¡BCÏàÏŞÁ÷
@@ -1488,6 +1606,8 @@ void Monitor::LimitI(void *prule)
 			((CanRuleLn *)prule)->m_Ilimit = m_lmitI; // ÉèÖÃÕûÁ÷Ä£¿éÏŞÁ÷Öµ
 		}
 	}
+*/
+
 }
 
 extern u8 ModuleCap;

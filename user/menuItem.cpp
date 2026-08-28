@@ -137,11 +137,11 @@ const u8 * ALarmnbList[]={(const u8 *)" ",(const u8 *)"1",(const u8 *)"2",(const
 
 
 const u8 * BehaviorList[]={(const u8 *)" ",(const u8 *)"过低",(const u8 *)"过高",(const u8 *)"异常",(const u8 *)"断开",(const u8 *)"下电"										 
-										       ,(const u8 *)"故障", (const u8 *)"通信故障",(const u8 *)"停电",(const u8 *)"供电",(const u8 *)"低压",(const u8 *)"输入过低",
-														 (const u8 *)"输入过高",(const u8 *)"温度异常",NULL,
+										       ,(const u8 *)"故障", (const u8 *)"通信故障",(const u8 *)"停电",(const u8 *)"供电",(const u8 *)"低压",(const u8 *)"输入过高",
+														 (const u8 *)"温度异常",NULL,
 													 (const u8 *)" ",(const u8 *)" Low",(const u8 *)" High",(const u8 *)" Abnormal",(const u8 *)" OFF",(const u8 *)" Down"										 
-										       ,(const u8 *)" Fault", (const u8 *)" COMMError",(const u8 *)" AC OFF",(const u8 *)" PowerSupply",(const u8 *)" LowVolt",(const u8 *)" InLow",
-													(const u8 *)" InHigh",(const u8 *)" TempAbnormal",NULL};
+										       ,(const u8 *)" Fault", (const u8 *)" COMMError",(const u8 *)" AC OFF",(const u8 *)" PowerSupply",
+														(const u8 *)" InLow",(const u8 *)" InHigh",(const u8 *)"TempAbnormal",NULL};
 										
 
 void *AlarmMunklis[]={ALarmList,ALarmnbList,BehaviorList};
@@ -398,7 +398,7 @@ u8 setMenu(Item **ppItem)
 				{
 				   
 		          SetScreenItem(pSYSMenu,(u8 *)"电池参数设置 ",(u8 *)"Batt parameter Set ",NULL,(u8 *)(&pBattParaSetMenu),NEXT_SCREEN);//
-//							SetScreenItem(NULL,    (u8 *)"电池均充设置 ",(u8 *)"Equal Set "         ,NULL,(u8 *)(&pBattBootSetMenu),NEXT_SCREEN);//
+							SetScreenItem(NULL,    (u8 *)"电池均充设置 ",(u8 *)"Equal Set "         ,NULL,(u8 *)(&pBattBootSetMenu),NEXT_SCREEN);//
 //							SetScreenItem(NULL,    (u8 *)"电池测试设置 ",(u8 *)"BattTestSet "       ,NULL,(u8 *)(&pBattTestSetMenu),NEXT_SCREEN);//
 							SetScreenItem(NULL,    (u8 *)"节能参数设置 ",(u8 *)"SaveEnergy set "    ,NULL,(u8 *)(&pSavePowrSetMenu),NEXT_SCREEN);//
 							SetScreenItem(NULL,    (u8 *)"告警参数设置 ",(u8 *)"AlarmParameterSet " ,NULL,(u8 *)(&pAlarmParaSetMenu),NEXT_SCREEN);//
@@ -480,10 +480,11 @@ u8 setMenu(Item **ppItem)
 				if(pBatterySetMenu!=NULL)
 				{
 							SetScreenItem(pBatterySetMenu,(u8 *)"当前电池        %O/$O", (u8 *)"BattID  %O/$O", &battID, NULL, MODIFI_PARA);
-		          SetScreenItem(NULL,(u8 *)"截止电压设置 %G.3V",(u8 *)"UV Vol Set ", &pdisDisPlayData[0], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
-							SetScreenItem(NULL,(u8 *)"恢复电压设置 %G.3V",(u8 *)"UV recover Set ",&pdisDisPlayData[2], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
-							SetScreenItem(NULL,(u8 *)"SOC告警设置 %F.2%",(u8 *)"SOC warn Set ",&pdisDisPlayData[4], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
-      				SetScreenItem(NULL);//结束
+		          SetScreenItem(NULL,(u8 *)"截止电压设置 %G.3V",(u8 *)"UV Vol Set %G.3V", &pdisDisPlayData[0], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
+							SetScreenItem(NULL,(u8 *)"恢复电压设置 %G.3V",(u8 *)"UVrecover Set %G.3V",&pdisDisPlayData[2], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
+							SetScreenItem(NULL,(u8 *)"SOC告警设置 %F.2%",(u8 *)"SOC warn Set %F.2%",&pdisDisPlayData[4], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
+							SetScreenItem(NULL,(u8 *)"光伏截止SOC设置 %d%",(u8 *)"PV Cutoff SOC %d%",&pdisDisPlayData[6], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
+					SetScreenItem(NULL);//结束
 					return 1;
 			  }
 			  else 
@@ -586,7 +587,7 @@ u8 setMenu(Item **ppItem)
 					SetScreenItem(NULL,   (u8 *)"直流电压    %F.2V",  (u8 *)"DCVolit    %F.2V",   &gpSysData[DCVOLTAGE], 0,SCREEN_TWO_BYTE);
 					SetScreenItem(NULL,   (u8 *)"总电流      %F.1A",  (u8 *)"TotalCurr   %F.1A",    &gpSysData[LOADCURR],  0,SCREEN_TWO_BYTE);
 					SetScreenItem(NULL,   (u8 *)"负载电流    %F.1A",  (u8 *)"LoadCurr   %F.1A",    &gpSysData[USER_CURR], 0,SCREEN_TWO_BYTE);
-				 
+					SetScreenItem(NULL,   (u8 *)"电池总电流    %F.1A" ,  (u8 *)"BattCurr   %F.1A" ,   &gpSysData[TOTAL_BATTI],0,SCREEN_TWO_BYTE);//BATT_SOC
 //			if(battGroud==1)
 //			{	
 //				SetScreenItem(NULL,   (u8 *)"电池电流    %F.1A" ,  (u8 *)"BattCurr   %F.1A" ,   &gpSysData[TOTAL_BATTI],0,SCREEN_TWO_BYTE);//BATT_SOC
@@ -704,11 +705,15 @@ u8 setMenu(Item **ppItem)
 						SetScreenItem(NULL,(u8 *)"电池电流    %F.2A",      (u8 *)"Batt Curr %F.2A",      &pdisDisPlayData[4],  NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"Ibat        %F.2A",      (u8 *)"Ibat      %F.2A",      &pdisDisPlayData[32], NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"充放状态    %l",         (u8 *)"Charge/Dischg %l",       StatuLis,             NULL, MODIFI_PARA);
-						SetScreenItem(NULL,(u8 *)"电池温度    %F.1℃",        (u8 *)"Batt Temp %d℃",        &pdisDisPlayData[8],  (u8 *)(&pBattTmpMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
-//						SetScreenItem(NULL,(u8 *)"电池芯数    %D个",       (u8 *)"Cell Count  %D",         &pdisDisPlayData[10], NULL, MODIFI_PARA);
 						SetScreenItem(NULL,(u8 *)"SOC         %F.2%",      (u8 *)"SOC       %F.2%",      &pdisDisPlayData[12], NULL, SCREEN_TWO_BYTE);
-						SetScreenItem(NULL,(u8 *)"SOH         %F.2%",      (u8 *)"SOH       %F.2%",      &pdisDisPlayData[14], NULL, SCREEN_TWO_BYTE);
-						SetScreenItem(NULL,(u8 *)"单体电压 %F.3-%F.3V",    (u8 *)"Cell Volt %F.3-%F.3V",   &pdisDisPlayData[28], (u8 *)(&pBattCellVMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,(u8 *)"SOH         %F.2%",      (u8 *)"SOH       %F.2%",      &pdisDisPlayData[14], NULL, SCREEN_TWO_BYTE);					
+						SetScreenItem(NULL,(u8 *)"电池温度    %F.1℃",        (u8 *)"Batt Temp %F.1℃",        &pdisDisPlayData[8],  (u8 *)(&pBattTmpMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
+
+					
+					//						SetScreenItem(NULL,(u8 *)"电池芯数    %D个",       (u8 *)"Cell Count  %D",         &pdisDisPlayData[10], NULL, MODIFI_PARA);
+
+						
+						SetScreenItem(NULL,(u8 *)"单体电压 %F.3-%F.3V",    (u8 *)"CellVolt %F.3-%F.3V",   &pdisDisPlayData[28], (u8 *)(&pBattCellVMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"额定容量    %F.2AH",     (u8 *)"Rated Cap   %F.2AH",     &pdisDisPlayData[16],  NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"MOS充闭合   %l",          (u8 *)"MOS Charge %l",          OnOffLis,             NULL, MODIFI_PARA);
 //						SetScreenItem(NULL,(u8 *)"MOS放闭合   %l",          (u8 *)"MOS Discharge %l",       OnOffLis,             NULL, MODIFI_PARA);
@@ -737,7 +742,7 @@ u8 setMenu(Item **ppItem)
 			 {
 						SetScreenItem(pINVMenu,   (u8 *)"直流输入电压  %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[12],0,SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,    (u8 *)"交流输入电压   %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[0],0,SCREEN_TWO_BYTE);
-						SetScreenItem(NULL,    (u8 *)"交流输入频率  %F.1Hz",    (u8 *)"InFreq  %%F.1Hz", &pdisDisPlayData[2],0,SCREEN_TWO_BYTE); 
+						SetScreenItem(NULL,    (u8 *)"交流输入频率  %F.1Hz",    (u8 *)"InFreq  %F.1Hz", &pdisDisPlayData[2],0,SCREEN_TWO_BYTE); 
 					  SetScreenItem(NULL,    (u8 *)"交流输出电压 %F.1V",     (u8 *)"OutVol %F.1V",   &pdisDisPlayData[4],0,SCREEN_TWO_BYTE); 
 				    SetScreenItem(NULL,    (u8 *)"交流输出电流   %F.1A",     (u8 *)"OutCurr  %F.1A",   &pdisDisPlayData[6],0,SCREEN_TWO_BYTE); 	
 						SetScreenItem(NULL,    (u8 *)"输出功率      %F.1KW",     (u8 *)"OutPower   %F.1KW",   &pdisDisPlayData[8],0,SCREEN_TWO_BYTE); 	

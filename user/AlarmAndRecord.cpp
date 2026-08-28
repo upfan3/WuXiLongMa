@@ -1149,7 +1149,7 @@ void OnTickAlarm(void)
 
   
 					// 2. Äæ±äÆ÷¸ßÎÂ (DI_status bit9)  
-					if(inv.DI_status & 0x200)  
+					if(inv.Alarm_Temp)  
 						tempHighFlag = 1;  
   
 					// 3. PACK¸ßÎÂ (BattWarning bits  

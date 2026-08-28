@@ -695,56 +695,46 @@ void PackInvDi(u16 idx, const Inverter_t *pInv)
 
 void SetInvWarning(void)
 {
-    // 1. 直流输入过高
-    static u8 prInvDC_Over = 0;
-    if(inv.Alarm_DC_Over == 1 && prInvDC_Over == 0)
-    {
-        addAlarm(INV, 0, INPUT_HIGH);
-        prInvDC_Over = 1;
-    }
-    else if(inv.Alarm_DC_Over == 0 && prInvDC_Over == 1)
-    {
-        minusAlarm(INV, 0, INPUT_HIGH);
-        prInvDC_Over = 0;
-    }
+    // 逆变器告警: 位定义对应 Inverter_t 解析出的状态位
+    #define INV_DC_LOW_BIT     0x0001   // inv.Alarm_DC_Low  直流输入过低
+    #define INV_DC_OVER_BIT    0x0002   // inv.Alarm_DC_Over 直流输入过高
+    #define INV_STATE_BIT      0x0004   // inv.Inv_State     逆变器告警
+    #define INV_TEMP_BIT       0x0008   // inv.Alarm_Temp    温度高
 
-    // 2. 直流输入过低
-    static u8 prInvDC_Low = 0;
-    if(inv.Alarm_DC_Low == 1 && prInvDC_Low == 0)
-    {
-        addAlarm(INV, 0, INPUT_LOW);
-        prInvDC_Low = 1;
-    }
-    else if(inv.Alarm_DC_Low == 0 && prInvDC_Low == 1)
-    {
-        minusAlarm(INV, 0, INPUT_LOW);
-        prInvDC_Low = 0;
-    }
+    AlarmType WarnType[4]={ INV, INV, INV, INV };
+    AlarmBehavior Behavior[4]={ LOW_VOLT, INPUT_HIGH, UNNOMAL, TEMP_UNNOMAL };
+    u32 WarnCode[4]={ INV_DC_LOW_BIT, INV_DC_OVER_BIT, INV_STATE_BIT, INV_TEMP_BIT };
 
-    // 3. 逆变器告警
-    static u8 prInvState = 0;
-    if(inv.Inv_State == 1 && prInvState == 0)
-    {
-        addAlarm(INV, 0, UNNOMAL);
-        prInvState = 1;
-    }
-    else if(inv.Inv_State == 0 && prInvState == 1)
-    {
-        minusAlarm(INV, 0, UNNOMAL);
-        prInvState = 0;
-    }
+    // 当前逆变器告警状态位
+    u32 InvWarning = 0;
+    if(inv.Alarm_DC_Low)  InvWarning |= INV_DC_LOW_BIT;
+    if(inv.Alarm_DC_Over) InvWarning |= INV_DC_OVER_BIT;
+    if(inv.Inv_State)     InvWarning |= INV_STATE_BIT;
+    if(inv.Alarm_Temp)    InvWarning |= INV_TEMP_BIT;
 
-    // 4. 温度高
-    static u8 prInvTemp = 0;
-    if(inv.Alarm_Temp == 1 && prInvTemp == 0)
+    // 上次状态（边沿检测），与电池 prBattWarning 同角色
+    static u32 prInvWarning = 0;
+
+    for(u8 j=0;j<4;j++)
     {
-        addAlarm(INV, 0, TEMP_UNNOMAL);
-        prInvTemp = 1;
-    }
-    else if(inv.Alarm_Temp == 0 && prInvTemp == 1)
-    {
-        minusAlarm(INV, 0, TEMP_UNNOMAL);
-        prInvTemp = 0;
+        // 上次无该告警 → 本次有 → 上报
+        if((prInvWarning & WarnCode[j]) == 0)
+        {
+            if((InvWarning & WarnCode[j]) == WarnCode[j])
+            {
+                addAlarm(WarnType[j], 0, Behavior[j]);
+                prInvWarning |= WarnCode[j];
+            }
+        }
+        // 上次有该告警 → 本次无 → 消除
+        else
+        {
+            if((InvWarning & WarnCode[j]) == 0)
+            {
+                minusAlarm(WarnType[j], 0, Behavior[j]);
+                prInvWarning &= ~WarnCode[j];
+            }
+        }
     }
 }
 
