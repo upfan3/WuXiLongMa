@@ -98,7 +98,7 @@ u16 Over_ChargeCurrent = 5000; //电池充电过流值 默认值500A
 //在此处以上增加双字节参数
 	
 //单字节参数
-u8  gAutoBootEnable=0;       //自动均充使能      禁能
+u8  gAutoBootEnable=1;       //自动均充使能      禁能
 u8  gtestPeriodEnable=0;     //周期放电测试使能   禁能
 u8  gbeeEnable=0;               //蜂鸣器使能     使能
 u8  gSleepOnoff=0;             //休眠使能        禁能  

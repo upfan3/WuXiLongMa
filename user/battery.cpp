@@ -1116,9 +1116,10 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
 				u16 paceWarn = p[9];
 				u32 warn = 0;
 				if(paceWarn & (1 << 0))  warn |= BATT_CELL_VOLT_HIGH;  // 单体过压
-				if(paceWarn & (1 << 1))  warn |= BATT_CELL_VOLT_LOW;   // 单体欠压
+				if(paceWarn & (1 << 1))  warn |= BATT_CELL_VOLT_LOW;   // 单体欠压	
 				if(paceWarn & (1 << 2))  warn |= BATT_VOLT_HIGH;       // 组过压
-				if(paceWarn & (1 << 3))  warn |= BATT_VOLT_LOW;        // 组欠压
+				if(paceWarn & (1 << 3))  warn |= BATT_VOLT_LOW;        // 组欠压3
+				
 				if(paceWarn & (1 << 4))  warn |= BATT_OVER_CHG;        // 充电过流
 				if(paceWarn & (1 << 5))  warn |= BATT_OVER_DHG;        // 放电过流
 				if(paceWarn & (1 << 8))  warn |= BATT_CHG_TEMP_HIGH;   // 充电高温(电芯)

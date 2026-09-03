@@ -216,6 +216,7 @@ void setRelay(u8 ch,u8 act)
 				 else if(ch==4)
    				pgh52c0->m_do._doBit.output6=act;//   b1-OC7
 }
+u8 overVolflag = 0;
 void DownElectronicCtrl(void)
 {  u8  i;
 	 u16 *precoverV=&recoverV1;
@@ -342,6 +343,7 @@ void DownElectronicCtrl(void)
 			{
 					if((locdDownFlag&tmp)==0)//下电操作
 								{
+										overVolflag=1;
 										locdDownFlag|=tmp;	
 										setRelay(i+1,1);// 断开接触器，下电操作  
 										addAlarm(MONITOR_BRANCH,i+1,DOWNELE);
@@ -353,10 +355,15 @@ void DownElectronicCtrl(void)
 			{
 						if( (locdDownFlag&tmp)!=0)
 								{
+									if(overVolflag)
+									{
+										overVolflag = 0;
 										locdDownFlag&=~tmp;
 										setRelay(i+1,0);// 接上接触器，恢复供电
 										minusAlarm(MONITOR_BRANCH,i+1,DOWNELE);
 										pDC8data[i]&=0xFE;
+									}
+
 								}
 			}
 			 

@@ -682,14 +682,18 @@ void Monitor::LimitI(void *prule)
 			{
 					if(batt[i].Nexttime == 0) continue; // 掉线/没接，跳过
 					onlineCnt++;
-					if(batt[i].B_SOC < pvSocBattSet)  allAbove95 = 0;
-					if(batt[i].B_SOC >= 90)           allBelow90 = 0;
+					if(batt[i].B_SOC < pvSocBattSet)  
+						allAbove95 = 0;
+					if(batt[i].B_SOC >= 90)           
+						allBelow90 = 0;
 			}
 
 		 if( onlineCnt > 0)
 			{
-					if(allAbove95)      stopCharge = 1;   // 全部在线电池 ≥95% → 停充
-					else if(allBelow90) stopCharge = 0;   // 全部在线电池 <90% → 恢复
+					if(allAbove95)      
+						stopCharge = 1;   // 全部在线电池 ≥95% → 停充
+					else if(allBelow90) 
+						stopCharge = 0;   // 全部在线电池 <90% → 恢复
 			}
 
 			// 有效限流点：停充时=0
@@ -728,8 +732,8 @@ void Monitor::LimitI(void *prule)
 
 			// 钳位到 limitV
 			u32 tmpp = (adjSetV + disVtmp);
-			if((*m_pbattI) > -5)//充电时
-			{
+//			if((*m_pbattI) > 0)//充电时
+//			{
 				if(tmpp < limitV) {
 						((CanRuleLn *)prule)->m_vfloat = tmpp;
 						((CanRuleLn *)prule)->m_vequal = tmpp;
@@ -738,12 +742,12 @@ void Monitor::LimitI(void *prule)
 						((CanRuleLn *)prule)->m_vfloat = limitV;
 						((CanRuleLn *)prule)->m_vequal = limitV;
 				}
-			}
-			else//放电
-			{
-						((CanRuleLn *)prule)->m_vfloat = limitV;
-						((CanRuleLn *)prule)->m_vequal = limitV;
-			}
+//			}
+//			else//放电
+//			{
+//						((CanRuleLn *)prule)->m_vfloat = limitV;
+//						((CanRuleLn *)prule)->m_vequal = limitV;
+//			}
 
 	}
 

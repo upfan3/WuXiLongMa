@@ -358,9 +358,10 @@ u8 setMenu(Item **ppItem)
 //				             SetScreenItem(NULL,        (u8 *)"整流模块"  ,(u8 *)"Rectifier Module",NULL,(u8 *)(&pSMRMenu),NEXT_SCREEN);
 					           SetScreenItem(NULL,        (u8 *)"光伏模块"  ,(u8 *)"PV Module",NULL,(u8 *)(&pSCRMenu),NEXT_SCREEN);
 										 SetScreenItem(NULL,        (u8 *)"逆变器"  ,(u8 *)"Inverter",NULL,(u8 *)(&pINVMenu),NEXT_SCREEN);
-										 SetScreenItem(NULL,        (u8 *)"锂电信息"  ,(u8 *)"Batt Message",NULL,(u8 *)(&pBATTERYData),NEXT_SCREEN);
+										 SetScreenItem(NULL,        (u8 *)"锂电信息"  ,(u8 *)"Batt Message",NULL,(u8 *)(&pBATTERYData),NEXT_SCREEN);		
 					           SetScreenItem(NULL,        (u8 *)"用户配电"  ,(u8 *)"User Distribution",NULL,(u8 *)(&pUSRMenu),NEXT_SCREEN);
-					           SetScreenItem(NULL,        (u8 *)"历史记录"  ,(u8 *)"History"          ,NULL,(u8 *)(&pRECORDMenu),NEXT_SCREEN);				  
+					           SetScreenItem(NULL,        (u8 *)"历史记录"  ,(u8 *)"History"          ,NULL,(u8 *)(&pRECORDMenu),NEXT_SCREEN);	
+			 
 					           SetScreenItem(NULL);//结束
 
 					 return 1;
@@ -446,7 +447,7 @@ u8 setMenu(Item **ppItem)
 		      SetScreenItem(NULL,               (u8 *)"语言/Language     %l",    NULL                     , LANGList,&pdisDisPlayData[18],MODIFI_PARA);
 //					SetScreenItem(NULL,               (u8 *)"模拟三相电压     ",    (u8 *)"VoltCalibration    " , NULL,(u8 *)(&ptestVol),NEXT_SCREEN);
 					SetScreenItem(NULL,               (u8 *)"电压校准         "   ,(u8 *)"VoltCalibration    " , NULL,(u8 *)(&pCalibrationVMenu),NEXT_SCREEN);//
-					SetScreenItem(NULL,               (u8 *)"电池电流校准     "   ,(u8 *)"BattCurrCalibration", NULL,(u8 *)(&pBattCalibrationMenu),NEXT_SCREEN);  
+				//	SetScreenItem(NULL,               (u8 *)"电池电流校准     "   ,(u8 *)"BattCurrCalibration", NULL,(u8 *)(&pBattCalibrationMenu),NEXT_SCREEN);  
 				  SetScreenItem(NULL,               (u8 *)"用户电流校准     "   ,(u8 *)"UserCurrCalibration", NULL,(u8 *)(&pCalibrationMenu)    ,NEXT_SCREEN);  
 					SetScreenItem(NULL,               (u8 *)"电流板校准       "   ,(u8 *)"CurrBoardCalibration", NULL,(u8 *)(&pCalibrationBroadMenu),NEXT_SCREEN);
 					SetScreenItem(NULL,               (u8 *)"模块电流补偿 %F.2A"   ,(u8 *)"ModCurCom %F.2A", &pdisDisPlayData[30],NULL,MODIFI_PARA|SCREEN_TWO_BYTE);
@@ -740,12 +741,12 @@ u8 setMenu(Item **ppItem)
 				
 				   if(pINVMenu!=NULL)
 			 {
-						SetScreenItem(pINVMenu,   (u8 *)"直流输入电压  %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[12],0,SCREEN_TWO_BYTE);
-						SetScreenItem(NULL,    (u8 *)"交流输入电压   %F.1V",(u8 *)"InVol    %F.1V",              &pdisDisPlayData[0],0,SCREEN_TWO_BYTE);
+						SetScreenItem(pINVMenu,   (u8 *)"直流输入电压  %F.1V",(u8 *)"DC InVol    %F.1V",              &pdisDisPlayData[12],0,SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,    (u8 *)"交流输入电压   %F.1V",(u8 *)"AC InVol    %F.1V",              &pdisDisPlayData[0],0,SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,    (u8 *)"交流输入频率  %F.1Hz",    (u8 *)"InFreq  %F.1Hz", &pdisDisPlayData[2],0,SCREEN_TWO_BYTE); 
 					  SetScreenItem(NULL,    (u8 *)"交流输出电压 %F.1V",     (u8 *)"OutVol %F.1V",   &pdisDisPlayData[4],0,SCREEN_TWO_BYTE); 
 				    SetScreenItem(NULL,    (u8 *)"交流输出电流   %F.1A",     (u8 *)"OutCurr  %F.1A",   &pdisDisPlayData[6],0,SCREEN_TWO_BYTE); 	
-						SetScreenItem(NULL,    (u8 *)"输出功率      %F.1KW",     (u8 *)"OutPower   %F.1KW",   &pdisDisPlayData[8],0,SCREEN_TWO_BYTE); 	
+						SetScreenItem(NULL,    (u8 *)"输出功率      %F.1kW",     (u8 *)"OutPower   %F.1kW",   &pdisDisPlayData[8],0,SCREEN_TWO_BYTE); 	
 				    SetScreenItem(NULL,    (u8 *)"散热器温度   %F.1℃",     (u8 *)"HeatsinkTemp %F.1℃",   &pdisDisPlayData[10],0,SCREEN_TWO_BYTE); 	
 						SetScreenItem(NULL);
 				 		 return 1;

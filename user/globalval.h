@@ -107,7 +107,7 @@
 #define ALARM_RECORD_LEN 2000
 #define ENERGY_DATE_RECORD_LEN 48
 #define DIS_BATT_RECORD_LEN 10
-#define PARA_FLAG 0x4747
+#define PARA_FLAG 0x4848	
 #define TURN_TIME 3600
 
 #define SOI        0x7E

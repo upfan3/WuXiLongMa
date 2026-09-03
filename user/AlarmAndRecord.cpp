@@ -511,10 +511,10 @@ void OnTickAlarm(void)
 											 //三相交流停电状态
 											 if(ACstopflag==0)
 											 {
-													ACstopflag=1;
+//													ACstopflag=1;
 														acAlarmV[7]=0xE0;//交流停电
 														 mod=2;//电池供电
-														addAlarm(ACINPUT,0,STOP_SUPPLY);
+														// addAlarm(ACINPUT,0,STOP_SUPPLY);
 												    outAlarm[12]=1;
 												}
 								
@@ -1228,8 +1228,9 @@ void OnTickAlarm(void)
 					if(			
 					    (gWarnbit!=0)||   //其它所有告警
 					    (outAlarm[2]!=0)||//模块告警
-					    (outAlarm[10]!=0)	//下电告警
-				   )
+					    (outAlarm[10]!=0)||	//下电告警
+							(outAlarm[7]!=0)	//电池故障告警
+						)
 				{
 					outAlarm[5]=1;
 				}
