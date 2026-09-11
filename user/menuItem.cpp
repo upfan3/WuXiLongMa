@@ -355,7 +355,7 @@ u8 setMenu(Item **ppItem)
                      SetScreenItem(pMainMenu,   (u8 *)"设置"     ,( u8 *)"Set"             ,&passWord,(u8 *)(&pSetPara),NEXT_SCREEN);
 					     			 SetScreenItem(NULL,        (u8 *)"实时告警"  ,(u8 *)"Alarm"           ,NULL,(u8 *)(&pALARMMenu),NEXT_SCREEN);//pSetPara
 				             SetScreenItem(NULL,        (u8 *)"交流配电"  ,(u8 *)"AC Distribution" ,NULL,(u8 *)(&pACDMenu),NEXT_SCREEN);
-//				             SetScreenItem(NULL,        (u8 *)"整流模块"  ,(u8 *)"Rectifier Module",NULL,(u8 *)(&pSMRMenu),NEXT_SCREEN);
+				             SetScreenItem(NULL,        (u8 *)"整流模块"  ,(u8 *)"Rectifier Module",NULL,(u8 *)(&pSMRMenu),NEXT_SCREEN);
 					           SetScreenItem(NULL,        (u8 *)"光伏模块"  ,(u8 *)"PV Module",NULL,(u8 *)(&pSCRMenu),NEXT_SCREEN);
 										 SetScreenItem(NULL,        (u8 *)"逆变器"  ,(u8 *)"Inverter",NULL,(u8 *)(&pINVMenu),NEXT_SCREEN);
 										 SetScreenItem(NULL,        (u8 *)"锂电信息"  ,(u8 *)"Batt Message",NULL,(u8 *)(&pBATTERYData),NEXT_SCREEN);		
@@ -604,7 +604,7 @@ u8 setMenu(Item **ppItem)
 //					SetScreenItem(NULL,   (u8 *)"电池SOC     %F.2%" ,(u8 *)"SOC        %F.2%",      &gpSysData[BATT_SOC],0,SCREEN_TWO_BYTE);//
 //					SetScreenItem(NULL,   (u8 *)"放电电量    %F.1Ah" ,(u8 *)"Disch Cap  %F.1Ah",			  &pMonitor->m_vailDischarge,0,SCREEN_TWO_BYTE);
 //				  SetScreenItem(NULL,   (u8 *)"后备时间    %F.1min",(u8 *)"BackupTime %F.1min",  	&pdisDisPlayData[13],0,SCREEN_TWO_BYTE);
-//  			  SetScreenItem(NULL,   (u8 *)"电池温度    %F.2℃" ,(u8 *)"Temp       %F.2℃",		  &gpSysData[ENV_TEMP],0,SCREEN_TWO_BYTE);//
+  			  SetScreenItem(NULL,   (u8 *)"电池温度    %F.2℃" ,(u8 *)"Temp       %F.2℃",		  &gpSysData[ENV_TEMP],0,SCREEN_TWO_BYTE);//
 //				  SetScreenItem(NULL,   (u8 *)"湿度         %D%"   ,(u8 *)"HUM        %D%",			    &gpSysData[HUMIDITY],0,SCREEN_TWO_BYTE);
 					SetScreenItem(NULL);//结束
 				 return 1;

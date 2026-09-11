@@ -748,11 +748,27 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 									if((getDataStarReg >= 60000) && (getDataStarReg<60600 ))  // 电池参数
 									{
 											static u16 vals[128];
-											for(u16 i = 0; i < getDataCount; i++)
+											for(u16 i = 0; i < getDataCount && i < 128; i++)
 													vals[i] = ((u16)pdat[7 + i*2] << 8) | pdat[7 + i*2 + 1];
-													ForwardPlatformWriteToBms(getDataStarReg, vals, getDataCount);
-										        psend = SetMultiModbusData(NULL, pdat, plen, 60000, 60600, 0);
-											
+
+											u8 wr = ForwardPlatformWriteToBms(getDataStarReg, vals, getDataCount);  // 同步转发并等待BMS应答
+											if(wr == BMS_WR_OK)
+											{
+												psend = SetMultiModbusData(NULL, pdat, plen, 60000, 60600, 0);   // 成功 → 回echo
+											}
+											else   // 失败 → 回Modbus异常帧(0x90+异常码)
+											{
+												static u8 errRsp[5];
+												u8 code = 0x06;   // 统一回 0x06 从站忙
+												errRsp[0] = pdat[0];              // 平台从站地址
+												errRsp[1] = pdat[1] | 0x80;       // 功能码+错误标志(0x90)
+												errRsp[2] = code;
+												u16 crc = count_CRC(errRsp, 3);
+												errRsp[3] = crc & 0xFF;
+												errRsp[4] = (crc >> 8) & 0xFF;
+												*plen = 5;
+												psend = errRsp;
+											}
 									}
 									
 							 }

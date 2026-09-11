@@ -27,7 +27,13 @@ u32 totalSOH = 0;
 
 u16 pvSocBattSet =95;
 static u8 battIRecv[LI_BATTERY_NUM] = {0};   // 各电池电流数据是否已收到
+static s32 gBattCurSum = 0;                  // 本轮(cmd0)逐节累加的电流和(0.1A)
 volatile u8 battTxBusy = 0;   // BMS串口发送忙标志：防止Uart_Task轮询截断写帧
+
+// ===== 平台写BMS结果状态(E) =====
+volatile u8 gBmsWrBusy  = 0;  // 1=平台写转发进行中(Batt_Task暂停消费BMS应答)
+volatile u8 gBmsWrResult = 0; // 最近一次平台写结果: 0=成功 1=参数/锁错 2=BMS异常 3=超时
+volatile u8 gBmsWrErrCode= 0; // BMS返回的异常码(0x90帧内的code)
 
 BattCapacity gbattCap;
 BattCapacity *pbattCap=&gbattCap;
@@ -388,7 +394,7 @@ void SetBattWarning(void)
 		   static u8 prBattTempLow[LI_BATTERY_NUM]={0};
 			 for(u8 i=0;i<LI_BATTERY_NUM;i++)
 			{
-				     for(u8 j=0;j<12;j++)
+				     for(u8 j=0;j<11;j++)
 						{
 							   if((batt[i].prBattWarning & WarnCode[j] ) == 0)
 							{
@@ -1032,14 +1038,12 @@ void BatModbusCmdPolling(void)
     {
         if(cmd == 0)     // ← 在 cmd++ 之前判断：当前刚发完 cmd=0 的6个电池
         {
-            // 统计本轮(cmd=0)收到的6个电池电流
-            s16 sum = 0;
-            for(u8 k = 0; k < LI_BATTERY_NUM; k++)
-                if(battIRecv[k]) sum += batt[k].Ibus / 10;
-            totalBattI = sum;
+            // 本轮(cmd=0)收到的电流已在 DuleWithBatt 中逐节累加到 gBattCurSum，这里只做发布
+            totalBattI = (s16)gBattCurSum;
             synflag = 1;
+            gBattCurSum = 0;               // 清零，开始下一轮累加
             for(u8 k = 0; k < LI_BATTERY_NUM; k++)
-                battIRecv[k] = 0;
+                battIRecv[k] = 0;          // 清除本轮接收标记，下一轮重新逐节累加
         }
 
         battAddr = BATTERY_START_ADDR;
@@ -1177,6 +1181,8 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
             batt[slaveAddr - 1].CellTempMin = (tMin == 0xFFFF) ? 0 : tMin;
         }
 				
+				if(battIRecv[slaveAddr - 1] == 0)   // 本轮首收 → 累加进本轮临时和
+				    gBattCurSum += batt[slaveAddr - 1].Ibus / 10;
 				battIRecv[slaveAddr - 1] = 1;   // 标记该电池电流已收到（仅cmd=0实时数据更新Ibus时标记）
 				
     }
@@ -1253,6 +1259,106 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
     xSemaphoreGive(gBmsTxMutex);         // 释放锁
 }
 
+// 发送 10H 写帧并同步等待 BMS 应答(最多300ms)。
+// 返回结果写入 gBmsWrResult: 0=成功 1=参数/锁错 2=BMS异常(带gBmsWrErrCode) 3=超时无应答
+// 只在任务上下文调用(Uart_Task 平台写路径)。
+u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
+{
+    gBmsWrResult = BMS_WR_ERR_LOCK;
+    gBmsWrErrCode = 0;
+    if(count == 0 || count > 123) return BMS_WR_ERR_LOCK;
+
+    u8 frame[255];
+    u16 crc;
+    frame[0] = addr;
+    frame[1] = 0x10;
+    frame[2] = (startReg >> 8) & 0xFF;
+    frame[3] = startReg & 0xFF;
+    frame[4] = (count >> 8) & 0xFF;
+    frame[5] = count & 0xFF;
+    frame[6] = count * 2;
+    for(u8 i = 0; i < count; i++) {
+        frame[7 + i*2]     = (vals[i] >> 8) & 0xFF;
+        frame[7 + i*2 + 1] = vals[i] & 0xFF;
+    }
+    u16 len = 7 + count*2;
+    crc = count_CRC(frame, len);
+    frame[len]     = crc & 0xFF;
+    frame[len + 1] = crc >> 8;
+
+    if(gBmsTxMutex == NULL) return BMS_WR_ERR_LOCK;
+    gBmsWrBusy = 1;                                   // 通知Batt_Task暂停消费BMS应答/轮询
+    if(xSemaphoreTake(gBmsTxMutex, pdMS_TO_TICKS(100)) != pdTRUE)
+    {
+        gBmsWrBusy = 0;
+        return BMS_WR_ERR_LOCK;                       // 拿不到锁(100ms超时)
+    }
+
+    pusartBatt->ClearRxBuf();                         // 清空旧残留，只留本帧应答
+    pusartBatt->SendDataEx(frame, len + 2);
+    u16 guard = 0;
+    while(!pusartBatt->IsTxEmpty()) {
+        if(++guard >= 20000) break;
+    }
+    vTaskDelay(pdMS_TO_TICKS(8));                     // 末字节移位+485切接收+BMS处理
+
+    // ---- 等待应答: 目标addr + 0x10(8B) 或 0x90(5B) ----
+    u8  rbuf[16];
+    u16 rn = 0;
+    u8  done = 0;
+    u32 t0 = xTaskGetTickCount();
+    while((xTaskGetTickCount() - t0) < pdMS_TO_TICKS(300))
+    {
+        while(pusartBatt->GetRxSize() > 0 && rn < sizeof(rbuf))
+        {
+            u8 b;
+            if(pusartBatt->GetRxByte(b)) rbuf[rn++] = b;
+        }
+        if(rn > 0 && rbuf[0] != addr)                 // 非本从站应答/噪声 → 丢弃首字节
+        {
+            for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
+            rn--;
+            continue;
+        }
+        if(rn >= 2)
+        {
+            u8 fc = rbuf[1];
+            u16 need = 0, calc = 0;
+            if(fc == 0x10) need = 8;                  // 正常写应答
+            else if(fc == 0x90) need = 5;             // 异常应答
+            else                                      // 其它(如轮询残留03/04) → 丢弃首字节
+            {
+                for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
+                rn--;
+                continue;
+            }
+            if(rn >= need)
+            {
+                calc = count_CRC(rbuf, need - 2);
+                u16 rc = (u16)rbuf[need-2] | ((u16)rbuf[need-1] << 8);
+                if(calc == rc)
+                {
+                    if(fc == 0x10) { gBmsWrResult = BMS_WR_OK; }
+                    else           { gBmsWrResult = BMS_WR_ERR_EXC; gBmsWrErrCode = rbuf[2]; }
+                    done = 1;
+                    break;
+                }
+                else                                  // CRC错 → 丢弃首字节继续
+                {
+                    for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
+                    rn--;
+                }
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(2));
+    }
+    if(!done) gBmsWrResult = BMS_WR_TIMEOUT;
+
+    xSemaphoreGive(gBmsTxMutex);
+    gBmsWrBusy = 0;
+    return gBmsWrResult;
+}
+
 
 
 #define BATT_PARA_RANGE 100 //平台每电池参数数量 55参数1 + 15预留 + 30SN码
@@ -1260,9 +1366,10 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
 #define BATT_RESERVED   15    //参数1与SN码之间的预留区
 u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
 {
-    if(count == 0) return 0;
+    gBmsWrResult = BMS_WR_ERR_LOCK;      // 默认失败
+    if(count == 0) return BMS_WR_ERR_LOCK;
     // 平台电池参数区: 60000 起，每电池 100 个 (55参数1 + 15预留 + 30SN码)，6 电池共 600
-    if(platformStart < 60000 || (u32)(platformStart + count) > 60600) return 0;
+    if(platformStart < 60000 || (u32)(platformStart + count) > 60600) return BMS_WR_ERR_LOCK;
 
     // ---- 批量: 按 电池号/段 边界拆分, 每段一条 10H ----
     static u16 batch[85];
@@ -1275,7 +1382,7 @@ u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
         u16 off    = (platformStart + i) - 60000;
         u8  bNum   = off / 100 + 1;
         u16 subOff = off % 100;
-        if(bNum < 1 || bNum > LI_BATTERY_NUM || subOff >= BATT_PARA_RANGE) return 0;
+        if(bNum < 1 || bNum > LI_BATTERY_NUM || subOff >= BATT_PARA_RANGE) return BMS_WR_ERR_LOCK;
         u8  s; u16 bReg;
         if(subOff < BATT_PARA1)                        { s = 0; bReg = 0x003C + subOff; }                          // 段1 参数
         else if(subOff < BATT_PARA1 + BATT_RESERVED)   { s = 1; bReg = 0x0073 + (subOff - BATT_PARA1); }            // 预留区
@@ -1285,15 +1392,20 @@ u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
         {
             if(batchCnt > 0) 
 						{
-                BmsWriteMultiReg(battNum, bmsStart, batchCnt, batch);
+                u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);   // 同步等BMS应答
+                if(r != BMS_WR_OK) return r;       // 该段失败，立即终止
                 batchCnt = 0;
             }
             battNum = bNum; seg = s; bmsStart = bReg;
         }
         batch[batchCnt++] = vals[i];
     }
-    if(batchCnt > 0) BmsWriteMultiReg(battNum, bmsStart, batchCnt, batch);
-    return 1;
+    if(batchCnt > 0)
+    {
+        u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);           // 同步等BMS应答
+        if(r != BMS_WR_OK) return r;
+    }
+    return BMS_WR_OK;
 }
 // 测试用：给 gModbusReg 填充已知值，方便验证传输
 // PACE 协议布局：每电池 122 个有效寄存器 + 未使用区填 0xFFFF

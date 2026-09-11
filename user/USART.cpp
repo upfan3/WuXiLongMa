@@ -8,6 +8,7 @@
 
 #define COM1RECVBUF 1440
 #define COM1SENDBUF 1440
+#define COM4SENDBUF 1024
 
 //---------------------------GD32F105 usart硬件相关配置----------------------------------------------
 const Ts_gpio usartCtrIO[4]={ GPIOA,GPIO_PIN_8 ,GPIOD,GPIO_PIN_7 ,GPIOE,GPIO_PIN_15 ,GPIOA,GPIO_PIN_15};
@@ -20,7 +21,7 @@ const rcu_periph_enum usartRCUCTR[4]  ={RCU_GPIOA ,RCU_GPIOD ,RCU_GPIOE ,RCU_GPI
 const Ts_nvic usartNvic[4]={USART0_IRQn,0,2,USART1_IRQn,0,3,USART2_IRQn,1,2,UART3_IRQn,1,3};//中断优先级配置
 
 //*************初始化USART合局变量*******************************************************************/
-Queue<u8> com4rbuf(COM1RECVBUF),com4sbuf(0);
+Queue<u8> com4rbuf(COM1RECVBUF),com4sbuf(COM4SENDBUF);
 Queue<u8> com3rbuf(40),com3sbuf(15);
 Queue<u8> com1rbuf(450),com1sbuf(16);
 UsartPort gcom4(COM4,9600,&com4rbuf,&com4sbuf);
@@ -202,19 +203,87 @@ void UsartPort::SendDataEx(u8 *pbuf,u16 len)
 {
 
 	
-	    m_psenddat->base=pbuf;
-	    m_psenddat->write=len;
-	    m_psenddat->maxsize=4096;
-	    m_psenddat->read=0;
-	
-	   gpio_bit_set(m_pCtrIo->gpio_periph, m_pCtrIo->pin);//设置为发送模式
+    m_psenddat->base=pbuf;
+    m_psenddat->write=len;
+    m_psenddat->maxsize=4096;
+    m_psenddat->read=0;
+
+   gpio_bit_set(m_pCtrIo->gpio_periph, m_pCtrIo->pin);//设置为发送模式
      usart_interrupt_enable(usartCom[m_Comid], USART_INT_TBE); 
-	
+
+}
+
+void UsartPort::SendDataReplace(u8 *pbuf,u16 len)
+{
+    if(m_psenddat==NULL || pbuf==NULL || len==0) return;
+    // 未分配自有发送缓冲时，退化为原 SendDataEx 方式
+    if(m_psenddat->base==NULL || m_psenddat->maxsize==0)
+    {
+        SendDataEx(pbuf,len);
+        return;
+    }
+    // 队列最大可用字节数为 maxsize-1（环形队列判满留1字节）
+    if(len >= m_psenddat->maxsize) return;   // 放不下则丢弃本帧，不发送
+
+    // 等上一帧发送完（发送队列清空）再覆盖，避免新旧帧交错
+    // 本函数只在任务上下文被调用，可延时等待；正常一问一答时队列已空不会等待
+    u32 tmo = 0;
+    while(!m_psenddat->IsEmpty())
+    {
+        vTaskDelay(pdMS_TO_TICKS(1));
+        if(++tmo > 600) return;   // 异常忙超时则放弃本次响应
+    }
+
+    // 关闭本串口发送类中断，防止覆盖过程中被发送中断改写队列
+    usart_interrupt_disable(usartCom[m_Comid], USART_INT_TBE);
+    usart_interrupt_disable(usartCom[m_Comid], USART_INT_TC);
+
+    m_psenddat->read  = 0;
+    m_psenddat->write = 0;
+    for(u16 i = 0; i < len; i++)
+        m_psenddat->push(pbuf[i]);            // 整帧拷贝进自有发送队列
+
+    if(m_pCtrIo != NULL)
+        gpio_bit_set(m_pCtrIo->gpio_periph, m_pCtrIo->pin); // 485置发送
+    usart_interrupt_enable(usartCom[m_Comid], USART_INT_TBE); // 启动发送
 }
 
 bool UsartPort::IsTxEmpty(void)
 {
     return m_psenddat->IsEmpty();
+}
+
+u16 UsartPort::GetRxSize(void)
+{
+    if(m_precvdat == NULL) return 0;
+    taskENTER_CRITICAL();
+    u16 n = m_precvdat->size();
+    taskEXIT_CRITICAL();
+    return n;
+}
+
+bool UsartPort::GetRxByte(u8 &b)
+{
+    if(m_precvdat == NULL) return false;
+    taskENTER_CRITICAL();
+    bool ok = false;
+    if(!m_precvdat->IsEmpty())
+    {
+        b  = m_precvdat->top();
+        m_precvdat->pop();
+        ok = true;
+    }
+    taskEXIT_CRITICAL();
+    return ok;
+}
+
+void UsartPort::ClearRxBuf(void)
+{
+    if(m_precvdat == NULL) return;
+    taskENTER_CRITICAL();
+    m_precvdat->read  = 0;
+    m_precvdat->write = 0;
+    taskEXIT_CRITICAL();
 }
 
 
@@ -371,7 +440,7 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 					
 					if(datlen>0)
 					{
-						 SendDataEx(psend,datlen);//响应请求
+						 SendDataReplace(psend,datlen);//响应请求(拷贝入队，避免覆盖)
 					}
 					
           	psend=NULL;				
@@ -450,7 +519,7 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 									
 									if(datlen>0)
 									{
-										 SendDataEx(psend,datlen);//响应请求
+										 SendDataReplace(psend,datlen);//响应请求(拷贝入队，避免覆盖)
 									}
 									//vPortFree(psend);//释放发送数据内存
 								

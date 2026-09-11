@@ -27,8 +27,11 @@ void Batt_Task(void * pvParameters)
 {
 		while (1)
 	{
-			pusartBatt->onRecvModulebus((PTRFUN1)DuleWithBatt);
-			BatModbusCmdPolling();
+			if(gBmsWrBusy == 0)      // 平台写转发进行中时暂停消费，避免抢走BMS写应答
+			{
+				pusartBatt->onRecvModulebus((PTRFUN1)DuleWithBatt);
+				BatModbusCmdPolling();
+			}
 //			calculateTotalData();
 			vTaskDelay(200 / portTICK_RATE_MS);
 	}

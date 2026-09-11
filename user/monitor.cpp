@@ -703,32 +703,32 @@ void Monitor::LimitI(void *prule)
 			s32 err = (*m_pbattI) - effLimitI;   // 偏差(0.1A)
 
 			
-			if(err > 0)   // 实际电流 > 目标 → 降压
-			{
-					if(err > 50)        // 偏差 > 5A → 调 50mV
-					{
-							if((disVtmp - 200 + adjSetV) > 47500)   // 下限保护
-									disVtmp -= 200;
-					}
-					else                // 偏差 0.1~5A → 调 10mV
-					{
-							if((disVtmp - 10 + adjSetV) > 47500)
-									disVtmp -= 10;
-					}
-			}
-			else if(err < 0)  // 实际电流 < 目标 → 升压
-			{
-					if((-err) > 50)     // 偏差 > 5A → 调 50mV
-					{
-							if((disVtmp + 200 + adjSetV) <= limitV)   // 上限保护
-									disVtmp += 200;
-					}
-					else                // 偏差 0.1~5A → 调 10mV
-					{
-							if((disVtmp + 10 + adjSetV) <= limitV)
-									disVtmp += 10;
-					}
-			}
+	 s32 step;
+    s32 absErr = err > 0 ? err : -err;
+
+    if(absErr < 8)                    // 死区: 电流≈上限(±0.8A), 不动作防抖
+    {
+        disVtmp = disVtmp;            // 保持, 不积分不清零
+    }
+    else if(err > 0)                  // ===== 超流限压通道: 电压向下调 =====
+    {
+        step = absErr / 2 + 5;        // 连续: 0.9A→8, 5A→21, 30A→105
+				
+        if(step > 150) step = 150;    // 单步上限(与原来大档一致, 防突变)
+        if((disVtmp - step + adjSetV) < 47500)   // 下限保护(电池电压区)
+            disVtmp = 47500 - adjSetV;
+        else
+            disVtmp -= step;
+    }
+    else                              // ===== 回充通道: 电压向 limitV 抬 =====
+    {
+        step = absErr / 2 + 5;        // 连续: 放电越深抬得越快
+        if(step > 150) step = 150;
+        if((disVtmp + step + adjSetV) > (s32)limitV)  // 顶到浮充即到位
+            disVtmp = limitV - adjSetV;               // 电压已到 limitV 就保持
+        else
+            disVtmp += step;
+    }
 
 			// 钳位到 limitV
 			u32 tmpp = (adjSetV + disVtmp);

@@ -158,7 +158,7 @@
 #define dNew(p,t,x,y) p=(t *)pvPortMalloc(sizeof(t));\
                   p->Init(x,y);
 									
-#define LI_BATTERY_NUM 6
+#define LI_BATTERY_NUM 3
 
 // ===================== Modbus RTU 独立寄存器缓存 =====================
 
@@ -861,6 +861,7 @@ void FillGModbusRegTest(void);
 u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count);
 void BmsWriteSingleReg(u8 addr, u16 reg, u16 val);
 void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals);
+u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals);
 
 void Update_BattData(Screen *pCurrentScreen);
 void detcetBattData(void);
@@ -1123,6 +1124,16 @@ extern u32 MAlarm_TempH;  // 模块过温告警
 extern u16 invModbusData[60];
 extern u16 invDiData[10];
 extern SemaphoreHandle_t gBmsTxMutex;
+extern volatile u8 gBmsWrBusy;
+extern volatile u8 gBmsWrResult;
+extern volatile u8 gBmsWrErrCode;
+
+// 平台写BMS结果码
+#define BMS_WR_OK       0
+#define BMS_WR_ERR_LOCK 1
+#define BMS_WR_ERR_EXC  2
+#define BMS_WR_TIMEOUT  3
+
 extern s16 totalBattI;
 extern bool synflag;
 extern u8 onlineNum;

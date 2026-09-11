@@ -29,6 +29,10 @@ UsartPort(u8 Comid,u16 bouad,Queue<u8> *rdatbuf,Queue<u8> *sdatbuf);
 u8 SendData(u8 *pdat);
 void SendData(u8 *pbuf,u16 len);
 void SendDataEx(u8 *pbuf,u16 len);
+void SendDataReplace(u8 *pbuf,u16 len);   // 拷贝进自有发送队列，避免覆盖正在发送的帧
+u16  GetRxSize(void);                    // 接收缓冲内可用字节数
+bool GetRxByte(u8 &b);                   // 从接收缓冲取1字节并弹出
+void ClearRxBuf(void);                   // 清空接收缓冲
 static void IRQpfn(UsartPort &s);
 void EnableRecv(void);
 void DisableRecv(void);
