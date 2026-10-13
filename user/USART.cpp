@@ -10,6 +10,59 @@
 #define COM1SENDBUF 1440
 #define COM4SENDBUF 1024
 
+//--------------------- Modbus RTU 组帧辅助 ---------------------------------
+#define MODBUS_FRAME_MAX   264          // 单帧最大长度(FC16 最多 246 字节数据 + 9 字节头尾)
+static u8 modbusFrameBuf[MODBUS_FRAME_MAX];
+
+// 计算前 len 字节的 Modbus CRC16 (多项式 0xA001, 低字节在前)
+static u16 ModbusCrc16(const u8 *p, u16 len)
+{
+	u16 crc = 0xFFFF;
+	for(u16 i = 0; i < len; i++)
+	{
+		crc ^= (u16)p[i];
+		for(u8 j = 0; j < 8; j++)
+		{
+			if(crc & 0x0001) { crc >>= 1; crc ^= 0xA001; }
+			else             { crc >>= 1; }
+		}
+	}
+	return crc;
+}
+
+// 校验一帧请求(len 为含 CRC 的整帧长度)
+static bool ModbusCrcOk(const u8 *p, u16 len)
+{
+	if(len < 4) return false;
+	u16 calc = ModbusCrc16(p, len - 2);
+	u16 recv = (u16)p[len - 2] | ((u16)p[len - 1] << 8);
+	return (calc == recv);
+}
+
+// 由功能码推断 Modbus RTU 请求帧总长(含 CRC)
+// 返回: >0 期望帧长; 0 数据不足暂无法判定; 0xFFFF 非法帧
+static u16 ModbusReqFrameLen(const u8 *p, u16 avail)
+{
+	if(avail < 2) return 0;
+	switch(p[1])
+	{
+		case 0x01: case 0x02: case 0x03: case 0x04:
+		case 0x05: case 0x06: case 0x07: case 0x08:
+		case 0x0B: case 0x0C: case 0x11:
+			return 8;                       // 定长请求: 地址+功能码+4字节+CRC
+		case 0x0F: case 0x10:
+			if(avail < 7) return 0;         // 需要读到字节数域
+			{
+				u8 bc = p[6];               // 数据字节数
+				if((bc == 0) || (bc & 0x01) || (bc > 246)) return 0xFFFF;
+				return (u16)(9 + bc);       // 地址+功能码+4字节+字节数+数据+CRC
+			}
+		default:
+			return 8;                       // 未知功能码按定长请求处理, 由上层回异常
+	}
+}
+
+
 //---------------------------GD32F105 usart硬件相关配置----------------------------------------------
 const Ts_gpio usartCtrIO[4]={ GPIOA,GPIO_PIN_8 ,GPIOD,GPIO_PIN_7 ,GPIOE,GPIO_PIN_15 ,GPIOA,GPIO_PIN_15};
 const Ts_gpio  usartTxIO[4]={ GPIOA,GPIO_PIN_9 ,GPIOD,GPIO_PIN_5 ,GPIOB,GPIO_PIN_10 ,GPIOC,GPIO_PIN_10};
@@ -100,6 +153,7 @@ void Usart_Init(u8 Comid,uint16_t usart_baudrate)
 	usart_config(Comid,usart_baudrate);
 	usart_nvic_config(Comid);
 	usart_interrupt_enable(usartCom[Comid], USART_INT_RBNE);
+	usart_interrupt_enable(usartCom[Comid], USART_INT_IDLE);   // 空闲线检测: 判定 Modbus RTU 帧结束
 
 }
 
@@ -136,7 +190,7 @@ void UsartPort::DisableRecv(void)
 {
 	usart_interrupt_disable(usartCom[m_Comid], USART_INT_RBNE);
 }
-void UsartPort::CRCcheck(u8 *pdat,u8 len)
+void UsartPort::CRCcheck(u8 *pdat,u16 len)
 {	//计算CRC校验值
 		u16 regcrc=0xFFFF;
 			for( u8 i=0;i<len-2;i++)
@@ -174,6 +228,7 @@ UsartPort::UsartPort(u8 Comid,u16 bouad,Queue<u8> *rdatbuf,Queue<u8> *sdatbuf)
 	         m_pCtrIo=(Ts_gpio *)&usartCtrIO[Comid];
 	         m_Comid=Comid;
 	         m_rendflag=0;
+	         m_frameEnd=0;
 	         m_tail=0x0d;
 	         
 
@@ -320,6 +375,16 @@ void UsartPort::IRQpfn(UsartPort &s)
 							 s.m_rendflag=1;
 						 }
 	}
+	else if(usart_interrupt_flag_get(usartCom[s.m_Comid], USART_INT_FLAG_IDLE) != RESET)
+	{
+		   /* 空闲线检测: 收完最后一个字节后线路空闲 >= 1 个字符时间,
+		      说明本次数据突发已结束, 可作为 Modbus RTU 的帧边界 */
+		   volatile u32 tmps;
+		   tmps = USART_STAT(usartCom[s.m_Comid]);   // 先读 STAT
+		   tmps = USART_DATA(usartCom[s.m_Comid]);   // 再读 DATA, 清除 IDLEF
+		   (void)tmps;
+		   s.m_frameEnd = 1;
+	}
 	else if(usart_interrupt_flag_get(usartCom[s.m_Comid], USART_INT_FLAG_TBE) != RESET)
 	{
 		    
@@ -368,7 +433,7 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
                 m_precvdat->read = 0;  
             }  
             // ★ 0x7E/MNC 协议需要等 0x0D 帧尾  
-            // Modbus RTU 不依赖 0x0D，缓冲区有数据就处理  
+            // Modbus RTU 用功能码定长 + CRC 判定帧边界  
             // 这里不 return，让后面根据数据内容判断  
         }  
         m_rendflag = 0;  
@@ -379,28 +444,29 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
             return;  
   
         // ★ 跳过了 DisableRecv，先判断数据再决定是否处理  
-        // 对于 Modbus：缓冲区有数据即可处理（不依赖 0x0D 帧尾）  
+        // 对于 Modbus：按帧长解析 + CRC 校验，逐帧消费（不依赖 0x0D 帧尾）  
         // 对于 0x7E/MNC：必须有 0x0D 帧尾才完整  
   
-        // ===== 协议自动识别 =====  
-        u8 firstByte = m_precvdat->base[m_precvdat->read];  
-  
-        // 1. 扫描 0x7E/MNC 帧头（跳过可能的噪音字节）  
-        bool headerFound = false;  
-        for(u16 t = m_precvdat->read; t < m_precvdat->write; t++)  
-        {  
-            if((m_precvdat->base[t] == 'M' &&  
-                m_precvdat->base[t+1] == 'N' &&  
-                m_precvdat->base[t+2] == 'C') ||  
-               (m_precvdat->base[t] == 0x7E))  
-            {  
-                m_precvdat->read = t;  
-                headerFound = true;  
-                break;  
-            }  
-        }  
-  
-        // 2. 如果找到了 0x7E/MNC 帧头，但没收到 0x0D 帧尾 → 等待更多数据  
+        // ===== 协议自动识别(修正) =====
+        // 只按帧首字节判定协议: 0x7E 或 "MNC" 开头 = 1363 协议; 其它 = Modbus RTU
+        // 不能在整段数据里搜索 0x7E! Modbus 的起始地址/寄存器数量/CRC 都可能恰好是 0x7E,
+        // 一旦被误判为 1363 帧头, 又会因缺少 0x0D 帧尾而 return, 且不清空缓冲区,
+        // 下一次轮询重复同样误判 -> 彻底不响应, 必须断电才能恢复。
+        bool headerFound = false;
+        if(m_precvdat->base[m_precvdat->read] == 0x7E)
+        {
+            headerFound = true;
+        }
+        else if(m_precvdat->base[m_precvdat->read] == 'M')
+        {
+            if(m_precvdat->size() >= 3 &&
+               m_precvdat->base[m_precvdat->read + 1] == 'N' &&
+               m_precvdat->base[m_precvdat->read + 2] == 'C')
+            {
+                headerFound = true;
+            }
+        }
+
         if(headerFound)  
         {  
             // 检查是否收到了 0x0D 帧尾（之前 m_rendflag 的标记）  
@@ -421,6 +487,69 @@ void  UsartPort::onRecvFrame(PTRFUN1 pFun)
 			 
 			 
 			 
+
+			if(!headerFound)
+			{
+				/* ===== Modbus RTU: 逐帧解析, 按帧消费, 不再整包清空 ===== */
+				DisableRecv();
+				while(1)
+				{
+					u16 avail = m_precvdat->size();
+					if(avail == 0) break;
+
+					/* 把当前可用数据拷进本地缓冲, 规避环形缓冲回绕 */
+					u16 n = (avail > MODBUS_FRAME_MAX) ? MODBUS_FRAME_MAX : avail;
+					for(u16 k = 0; k < n; k++)
+					{
+						modbusFrameBuf[k] = m_precvdat->base[(m_precvdat->read + k) % m_precvdat->maxsize];
+					}
+
+					u16 need = ModbusReqFrameLen(modbusFrameBuf, n);
+
+					if(need == 0xFFFF)                        /* 非法长度: 丢1字节重新同步 */
+					{
+						m_precvdat->read = (m_precvdat->read + 1) % m_precvdat->maxsize;
+						continue;
+					}
+
+					if((need == 0) || (avail < need))         /* 本帧尚未收全 */
+					{
+						if(m_frameEnd)                        /* 线路已空闲 => 残帧, 丢弃 */
+						{
+							m_precvdat->read = m_precvdat->write;
+						}
+						break;                                /* 否则等下一次轮询 */
+					}
+
+					if(!ModbusCrcOk(modbusFrameBuf, need))    /* CRC 错: 丢1字节重新同步 */
+					{
+						m_precvdat->read = (m_precvdat->read + 1) % m_precvdat->maxsize;
+						continue;
+					}
+
+					/* 一帧完整且 CRC 正确, 交给上层处理并逐帧应答 */
+					if(pFun==NULL)
+					{
+						SendData(modbusFrameBuf,(u8)need);
+					}
+					else
+					{
+						u16 datlen=0;
+						psend=(u8 *)pFun((u8 *)modbusFrameBuf,&datlen);
+						if(psend!=NULL)
+						{
+							if(datlen==0) datlen= strlen((const char *)psend);
+							if(datlen>0) SendDataReplace(psend,datlen);
+							psend=NULL;
+						}
+					}
+
+					m_precvdat->read = (m_precvdat->read + need) % m_precvdat->maxsize;
+				}
+				m_frameEnd = 0;
+				EnableRecv();//打开串口接收中断
+				return;
+			}
 
 			if(pFun==NULL)
 			{
@@ -585,41 +714,85 @@ bool  UsartPort::onRecvCommon(PTRFUN1 pFun)
 	return true;
 }
 
+
 void  UsartPort::onRecvModulebus(PTRFUN1 pFun)
- { size_t _size;
-	 u8 *pdat=NULL,i=0;
-	 
-	  _size=m_precvdat->size();
-	  pdat=m_precvdat->base;
-	   
-	     if(_size==0)
-				 return;
+{
+	u16 maxs  = m_precvdat->maxsize;
+	u16 avail = m_precvdat->size();
+	if(avail == 0)
+		return;
+
+	DisableRecv();   // 处理期间关接收中断(RBNE), 避免读写指针竞态
+
+	u8 buf[264];
+	if(avail > sizeof(buf)) avail = (u16)sizeof(buf);
+	for(u16 k = 0; k < avail; k++)
+		buf[k] = m_precvdat->base[(m_precvdat->read + k) % maxs];
+	memset(&buf[avail], 0, sizeof(buf) - avail);   // 尾部清零, 防止上层越界读到脏数据
+
+	u16 consumed = 0;
+	while(avail - consumed >= 5)
+	{
+		u8 *p   = &buf[consumed];
+		u16 left = avail - consumed;
+		u8  func = p[1];
+		u16 L   = 0;
+
+		if(func & 0x80)                        // 异常应答: addr+func+code+CRC = 5
+		{
+			if(left >= 5 && ModbusCrcOk(p, 5)) L = 5;
+		}
+		else if(func == 0x06 || func == 0x10)  // 写应答: 8
+		{
+			if(left >= 8 && ModbusCrcOk(p, 8)) L = 8;
+		}
+		else if(func == 0x03 || func == 0x04)  // 读应答: 变长, 用 CRC 定界
+		{
+			u16 want = 5 + p[2];               // 先按声明的 byteCount 试
+			if(want <= left && ModbusCrcOk(p, want))
+				L = want;
+			else                           // 声明长度和实际不符(BMS 字节数不准) -> 逐长度扫描
+			{
+				for(u16 cand = 5; cand <= left; cand++)
+				{
+					if(ModbusCrcOk(p, cand)) { L = cand; break; }
+				}
+			}
+		}
+		else                                   // 未知功能码/噪声 -> 丢 1 字节重新同步
+		{
+			consumed++;
+			continue;
+		}
+
+		if(L == 0)
+		{
+			if(m_frameEnd)                     // 线路已空闲却仍无法定界 -> 丢 1 字节重新同步
+			{
+				consumed++;
+				continue;
+			}
+			break;                             // 可能还在接收, 留给下次
+		}
+
+		if(pFun != NULL)
+		{
+			u16 flen = L;                  // 把 CRC 定界得到的真实帧长传给回调
+			pFun(p, &flen);
+		}
+
+		consumed += L;
+	}
+
+	for(u16 k = 0; k < consumed; k++)
+		m_precvdat->pop();
+
+	m_frameEnd = 0;
+	EnableRecv();      // 恢复接收中断
+}
 
 
-
-			u16 getcrc,regcrc;
-			getcrc=*((u16*)(&pdat[_size-2]));//获取CRC校验值
-			*((u16*)(&pdat[_size-2]))=0;//清零CRC位置，待新计算，以验以接收数据是否正确
-			 CRCcheck( pdat, _size);
-			regcrc=*((u16*)(&pdat[_size-2]));//获取CRC校验值
-			
-				
-    
-			 if(getcrc==regcrc)//验以接收数据是否正确
-			 {
-				 if(pFun!=NULL)
-			   pFun((u8 *)pdat,NULL);
-				
-			 }
-			  m_precvdat->write=0;
-			  m_precvdat->read=0;
-		
-       pdat	= NULL;	
-	 
- }
-
-
-//#pragma arm section
+#pragma arm section
 
 
 

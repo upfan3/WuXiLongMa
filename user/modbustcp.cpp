@@ -14,6 +14,11 @@ extern u8 netdatbuf[2048];
 #define  DATA_START 9//数据起始位
 
 
+typedef struct {
+    u32 value;         // 数组元素值
+    int original_idx;  // 原始位置（索引，从0开始）
+} SN_Item;
+
 //————————————————————————————————
 //大小端格式转换
 //------------------------------------------------------------
@@ -393,6 +398,50 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
     return rtuSendBuf;
 }
 
+void bubble_sort_non_zero(SN_Item *item_arr, int count) {
+    if (count <= 1) return;
+    
+    SN_Item temp;
+    for (int i = 0; i < count - 1; i++) {
+        for (int j = 0; j < count - 1 - i; j++) {
+            if (item_arr[j].value > item_arr[j + 1].value) {
+                temp = item_arr[j];
+                item_arr[j] = item_arr[j + 1];
+                item_arr[j + 1] = temp;
+            }
+        }
+    }
+}
+
+SN_Item non_zero_items[30]; // 存储所有非0元素
+// 核心函数：获取第n小的非0值的原始位置（n从1开始，比如n=2就是第二小）
+// 返回-1表示：非0元素数量不足n个
+int get_nth_min_original_idx(u32 *raw_arr, int raw_len, int n) 
+{
+    // 步骤1：筛选所有非0元素，存入临时结构体数组
+    memset(non_zero_items,0,sizeof(non_zero_items));
+    int non_zero_count = 0;          // 非0元素的数量
+    for (int i = 0; i < raw_len; i++) {
+        if (raw_arr[i] != 0) { // 只保留非0值
+            non_zero_items[non_zero_count].value = raw_arr[i];
+            non_zero_items[non_zero_count].original_idx = i;
+            non_zero_count++;
+        }
+    }
+    
+    // 边界处理：非0元素数量不足n个
+    if (non_zero_count < n) {
+       // printf("错误：非0元素数量为%d，不足%d个！\n", non_zero_count, n);
+        return -1;
+    }
+    
+    // 步骤2：对非0元素数组升序排序
+    bubble_sort_non_zero(non_zero_items, non_zero_count);
+    
+    // 步骤3：返回第n小值的原始位置（排序后索引为n-1，因为数组从0开始）
+    return non_zero_items[n - 1].original_idx;
+}
+
 //————————————————————————————————
 //读取 Modbus 数据包解释
 //------------------------------------------------------------
@@ -467,7 +516,7 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 														// 直接从 gModbusReg[gModBase + 40 + subOffset] 连续读
 														getDataStarReg = 40 + subOffset;
 														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 600);
+														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 140);
 												}
 										}
 
@@ -568,19 +617,25 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 											u8  cnt = 0;
 											u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
 											u16 *pvin = ((u16 *)pModuledata->GetDataAddr(VOLTAGE_AC));
-
-											for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+											int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+											u16 tmp16[30]={0};
+											int second_min_idx=0;
+											for(u8 i_num=0;i_num<30;i_num++)
 											{
-													if(moduletype[i] == DCDC || moduletype[i] == (u8)(~DCDC))  // 光伏模块(在线/离线)
-													{
-															pvVin[cnt++] = pvin[i];
-													}
+												second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+												if(second_min_idx>=0)
+												{
+													tmp16[i_num]=pvin[second_min_idx];
+												}
+												else
+												{
+													tmp16[i_num]=0;
+												}
 											}
-											while(cnt < 30) pvVin[cnt++] = 0;   // 不足30个补0
 
 											getDataStarReg = getDataStarReg - 250;
 											*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-											psend = SetModbusData(pvVin, pdat, plen, 30);
+											psend = SetModbusData(tmp16, pdat, plen, 30);
 										}
 										else if((getDataStarReg>=280)&&(getDataStarReg<300))//整流模块输出电流 30个寄存器
 										{
@@ -608,20 +663,321 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 											u8  cnt = 0;
 											u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
 											u16 *pIout = ((u16 *)pModuledata->GetDataAddr(CURRENT));   // ① 电流源
-
-											for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+											int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+											u16 tmp16[30]={0};
+											int second_min_idx=0;
+											for(u8 i_num=0;i_num<30;i_num++)
 											{
-													if(moduletype[i] == DCDC || moduletype[i] == (u8)(~DCDC))  // 光伏模块(在线/离线)
-													{
-															pvIout[cnt++] = pIout[i];
-													}
+												second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+												if(second_min_idx>=0)
+												{
+													tmp16[i_num]=pIout[second_min_idx];
+												}
+												else
+												{
+													tmp16[i_num]=0;
+												}
 											}
-											while(cnt < 30) pvIout[cnt++] = 0;   // 不足30个补0
 
 											getDataStarReg = getDataStarReg - 310;   // ② 偏移基准
 											*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-											psend = SetModbusData(pvIout, pdat, plen, 30);
+											psend = SetModbusData(tmp16, pdat, plen, 30);
 										}
+										else if((getDataStarReg>=61000)&&(getDataStarReg<61030))//整流模块输出电压 30个寄存器
+										{
+												static u16 rvVout[30];
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVout = ((u16 *)pModuledata->GetDataAddr(VOLTAGE));
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{	
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))
+														{
+																rvVout[cnt++] = pVout[i];
+														}
+												}
+												while(cnt < 30) rvVout[cnt++] = 0;
+
+												getDataStarReg = getDataStarReg - 61000;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvVout, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61030)&&(getDataStarReg<61060))//光伏模块输出电压 30个寄存器
+										{
+												static u16 pvVout[30];
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVout = ((u16 *)pModuledata->GetDataAddr(VOLTAGE));
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												u16 tmp16[30]={0};
+												int second_min_idx=0;
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+													second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+													if(second_min_idx>=0)
+													{
+														tmp16[i_num]=pVout[second_min_idx];
+													}
+													else
+													{
+														tmp16[i_num]=0;
+													}
+												}
+
+												getDataStarReg = getDataStarReg - 61030;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(tmp16, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61060)&&(getDataStarReg<61090))//整流模块输入电流 30个寄存器
+										{
+												static u16 rvIin[30];
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pIin = ((u16 *)pModuledata->GetDataAddr(CURRENT_AC));
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))
+														{
+																rvIin[cnt++] = pIin[i]/10;
+														}
+												}
+												while(cnt < 30) rvIin[cnt++] = 0;
+
+												getDataStarReg = getDataStarReg - 61060;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvIin, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61090)&&(getDataStarReg<61120))//光伏模块输入电流 30个寄存器
+										{
+												static u16 pvIin[30];
+												u8  cnt = 0;
+												u8 *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pIin = ((u16 *)pModuledata->GetDataAddr(CURRENT_AC));
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												u16 tmp16[30]={0};
+												int second_min_idx=0;
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+													second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+													if(second_min_idx>=0)
+													{
+														tmp16[i_num]=pIin[second_min_idx];
+													}
+													else
+													{
+														tmp16[i_num]=0;
+													}
+												}
+
+												getDataStarReg = getDataStarReg - 61090;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(tmp16, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61120)&&(getDataStarReg<61150))//整流模块输入功率 30个寄存器
+										{
+												static u16 rvPin[30];
+												u8  cnt = 0;
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVin = ((u16 *)pModuledata->GetDataAddr(VOLTAGE_AC));   // 输入电压
+												u16 *pIin = ((u16 *)pModuledata->GetDataAddr(CURRENT_AC));   // 输入电流
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))
+														{
+																u32 pw = ((u32)pVin[i] * (u32)pIin[i]) / 100000;  // 单位 W
+																if(pw > 65535) pw = 65535;                        // 限幅，防溢出
+																rvPin[cnt++] = (u16)pw;
+														}
+												}
+												while(cnt < 30) rvPin[cnt++] = 0;
+
+												getDataStarReg = getDataStarReg - 61120;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvPin, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61150)&&(getDataStarReg<61180))//光伏模块输入功率 30个寄存器
+										{
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVin = ((u16 *)pModuledata->GetDataAddr(VOLTAGE_AC));
+												u16 *pIin = ((u16 *)pModuledata->GetDataAddr(CURRENT_AC));
+												u16 pwr[30]   = {0};                                  // ① 先按地址算出功率
+												u16 tmp16[30] = {0};
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												int second_min_idx = 0;
+
+												// ① 按地址(下标=地址-1)算出每块光伏模块的功率
+												for(u8 i=0;i<30;i++)
+												{
+														if(moduletype[i]==DCDC || moduletype[i]==(u8)(~DCDC))
+														{
+																u32 pw = ((u32)pVin[i] * (u32)pIin[i]) / 100000;   // 单位 W
+																if(pw > 65535) pw = 65535;
+																pwr[i] = (u16)pw;
+														}
+														else
+														{
+																pwr[i] = 0;
+														}
+												}
+
+												// ② 按SN从小到大，把对应地址的功率放到第 i_num 位
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+														second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+														if(second_min_idx>=0)
+																tmp16[i_num] = pwr[second_min_idx];
+														else
+																tmp16[i_num] = 0;
+												}
+
+												getDataStarReg = getDataStarReg - 61150;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(tmp16, pdat, plen, 30);
+										}
+
+										else if((getDataStarReg>=61180)&&(getDataStarReg<61210))//整流模块输出功率 30个寄存器
+										{
+												static u16 rvPout[30];
+												u8  cnt = 0;
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVout = ((u16 *)pModuledata->GetDataAddr(VOLTAGE));   // 输出电压
+												u16 *pIout = ((u16 *)pModuledata->GetDataAddr(CURRENT));   // 输出电流
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))
+														{
+																u32 pw = ((u32)pVout[i] * (u32)pIout[i]) / 10000;  // 单位 W（0.01V × 0.01A）
+																if(pw > 65535) pw = 65535;                         // 限幅，防溢出
+																rvPout[cnt++] = (u16)pw;
+														}
+												}
+												while(cnt < 30) rvPout[cnt++] = 0;
+
+												getDataStarReg = getDataStarReg - 61180;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvPout, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61210)&&(getDataStarReg<61240))//光伏模块输出功率 30个寄存器
+										{
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												u16 *pVout = ((u16 *)pModuledata->GetDataAddr(VOLTAGE));   // 输出电压
+												u16 *pIout = ((u16 *)pModuledata->GetDataAddr(CURRENT));   // 输出电流
+												u16 pwr[30]   = {0};                                       // ① 按地址算出的输出功率
+												u16 tmp16[30] = {0};
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												int second_min_idx = 0;
+
+												// ① 按地址(下标=地址-1)算每块光伏模块的输出功率
+												for(u8 i=0;i<30;i++)
+												{
+														if(moduletype[i]==DCDC || moduletype[i]==(u8)(~DCDC))
+														{
+																u32 pw = ((u32)pVout[i] * (u32)pIout[i]) / 10000;   // 单位 W
+																if(pw > 65535) pw = 65535;                          // 限幅
+																pwr[i] = (u16)pw;
+														}
+														else
+														{
+																pwr[i] = 0;
+														}
+												}
+
+												// ② 按SN从小到大，把对应地址的功率放到第 i_num 位
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+														second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+														if(second_min_idx>=0)
+																tmp16[i_num] = pwr[second_min_idx];
+														else
+																tmp16[i_num] = 0;
+												}
+
+												getDataStarReg = getDataStarReg - 61210;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(tmp16, pdat, plen, 30);
+										}
+
+										else if((getDataStarReg>=61240)&&(getDataStarReg<61270))//整流模块温度 30个寄存器
+										{
+												static u16 rvTemp[30];
+												u8  cnt = 0;
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												s16 *pTemp = ((s16 *)pModuledata->GetDataAddr(TEMP));   // 温度(0.01度)
+
+												for(u8 i = 0; i < ModuleOnlineMessage[2] && cnt < 30; i++)
+												{
+														if(moduletype[i] == ACDC || moduletype[i] == (u8)(~ACDC))
+														{
+																rvTemp[cnt++] = (u16)(pTemp[i] / 10);   // 单位 0.1度，负数为补码
+														}
+												}
+												while(cnt < 30) rvTemp[cnt++] = 0;
+
+												getDataStarReg = getDataStarReg - 61240;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvTemp, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61270)&&(getDataStarReg<61300))//光伏模块温度 30个寄存器
+										{
+												static u16 pvTemp[30];
+												u8  cnt = 0;
+												u8  *moduletype = ((u8 *)pModuledata->GetDataAddr(MODULETYPE));
+												s16 *pTemp = ((s16 *)pModuledata->GetDataAddr(TEMP));   // 温度(0.01度)
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												u16 tmp16[30]={0};
+												int second_min_idx=0;
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+													second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+													if(second_min_idx>=0)
+													{
+														tmp16[i_num]=pTemp[second_min_idx];
+													}
+													else
+													{
+														tmp16[i_num]=0;
+													}
+												}
+
+												getDataStarReg = getDataStarReg - 61270;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(tmp16, pdat, plen, 30);
+										}
+										else if((getDataStarReg>=61300)&&(getDataStarReg<61360))  //光伏模块电能 60个寄存器(每模块2个)
+										{
+												u32 *pEnergy = ((u32 *)pModuledata->GetDataAddr(ENERGY2));   //单个光伏模块电能(0.001KWh)
+												static u16 rvOcrEnergy[60];
+												int arr_len = sizeof(DCsnbuf) / sizeof(DCsnbuf[0]);
+												int second_min_idx = 0;
+
+												for(u8 i_num=0;i_num<30;i_num++)
+												{
+														second_min_idx = get_nth_min_original_idx(DCsnbuf, arr_len, i_num+1);
+
+														if(pEnergy != NULL && second_min_idx>=0 && DCsnbuf[second_min_idx]!=0xFFFFFFFF)
+														{
+																rvOcrEnergy[i_num*2]   = (u16)(pEnergy[second_min_idx] >> 16);     //高字在前
+																rvOcrEnergy[i_num*2+1] = (u16)(pEnergy[second_min_idx] & 0xFFFF);  //低字
+														}
+														else
+														{
+																rvOcrEnergy[i_num*2]   = 0;
+																rvOcrEnergy[i_num*2+1] = 0;
+														}
+												}
+
+												getDataStarReg = getDataStarReg - 61300;
+												*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
+												psend = SetModbusData(rvOcrEnergy, pdat, plen, 60);
+										}
+
+
+
+										
 //							      else if((getDataStarReg>=220)&&(getDataStarReg<370))//整流模块数据
 //										{
 //											
@@ -659,7 +1015,7 @@ u8 *SetMultiModbusData(u16 *gdat, u8 *pdat, u16 *plen, u16 pBase, u16 max_count,
 														// gModbusReg[gModBase + subOffset] = gModbusReg[(battNum-1)*0x120 + 0x0000 + subOffset]
 														getDataStarReg = subOffset;
 														*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
-														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 240);
+														psend = SetModbusData((u16 *)&gModbusReg[gModBase], pdat, plen, 40);
 												}
 										}
 

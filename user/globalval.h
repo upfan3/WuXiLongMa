@@ -107,7 +107,7 @@
 #define ALARM_RECORD_LEN 2000
 #define ENERGY_DATE_RECORD_LEN 48
 #define DIS_BATT_RECORD_LEN 10
-#define PARA_FLAG 0x4848	
+#define PARA_FLAG 0x4646	
 #define TURN_TIME 3600
 
 #define SOI        0x7E
@@ -158,7 +158,7 @@
 #define dNew(p,t,x,y) p=(t *)pvPortMalloc(sizeof(t));\
                   p->Init(x,y);
 									
-#define LI_BATTERY_NUM 3
+#define LI_BATTERY_NUM 4
 
 // ===================== Modbus RTU ¶ÀÁ¢¼Ä´æÆ÷»º´æ =====================
 
@@ -877,6 +877,7 @@ void Inv_SetTestData(void);
 void PackInvData(u16 idx, const Inverter_t *pInv);
 void PackInvDi(u16 idx, const Inverter_t *pInv);
 void SetInvWarning(void);
+void OutVDownOnTick(void);
 
 //ÈÎÎñº¯Êı
 void CAN_Task(void * pvParameters); 	//CAN½Ó¿ÚÈÎÎñ		
@@ -961,6 +962,7 @@ extern u16 HighLoadCurr;      //¸ºÔØµçÁ÷¹ı¸ß
 extern u16 LowSOC;            //µç³ØÊ£ÓàÈİÁ¿µÍ
 extern u16 Over_ChargeCurrent; //µç³Ø³äµç¹ıÁ÷Öµ
 extern u8  BTC_Low;          //µç³Ø×ÜÈİÁ¿¹ıµÍ¸æ¾¯
+extern u16 Rec_Vol;//Õ`ûÁ÷Ä£¿éÉèÖÃµçÑ¹
 
 extern u16 gInOwrVLimit;      //ÊäÈëÇ·Ñ¹
 extern u16 gInOverVLimit;     //ÊäÈë¹ıÑ¹ 
@@ -997,6 +999,7 @@ extern u16 gPeakShavePowerPeak;       //¸ß·å¹¦ÂÊ
 extern u16 gPeakShavePowerNormal;     //Æ½¶Î¹¦ÂÊ
 extern u16 gPeakShavePowerTrough;     //µÍ¹È¹¦ÂÊ
 extern u16 gAcRateI;                  //¿Õµ÷¶î¶¨µçÁ÷
+extern u16 gOcrdiffV;  //¹â·üµçÑ¹²î
 extern u16 gtmpFactor16;
 extern u16 galarmRecordMax;
 extern u16 genergyDateRecordMax;
@@ -1038,6 +1041,7 @@ extern u8 EndParaData;              //   ±ê¼Ç²ÎÊı½áÊøÎ»ÖÃ£¬±¾Î»ÖÃ²»Ê¹ÓÃ
 
 extern DateTimeF33 SetTime,paraTimeStamp[4];
 
+extern	u8 onlineCount;
 
 extern DCMParam0 gDcParam0[5];
 extern DCMParam1 gDcParam1[5];
@@ -1138,6 +1142,9 @@ extern s16 totalBattI;
 extern bool synflag;
 extern u8 onlineNum;
 extern u16 pvSocBattSet;
+
+extern u32 ACsnbuf[30];	//ÕûÁ÷Ä£¿éĞòÁĞºÅ
+extern u32 DCsnbuf[30];	//¹â·üÄ£¿éĞòÁĞºÅ
 
 
 #endif

@@ -492,7 +492,7 @@ void OnTickAlarm(void)
 							if(pgACmointor->st_Frq>gOverFLimit/10)//频率过高
 							 {
 								if(gpAlarmbit->bit_OVER_FRQ==0) 
-								 addAlarm(FRQ,0,HIGH_);
+//								 addAlarm(FRQ,0,HIGH_);
 								 gpAlarmbit->bit_OVER_FRQ=1;
 								 acAlarmV[3]=2;
 							 }
@@ -511,17 +511,17 @@ void OnTickAlarm(void)
 											 //三相交流停电状态
 											 if(ACstopflag==0)
 											 {
-//													ACstopflag=1;
+													ACstopflag=1;
 														acAlarmV[7]=0xE0;//交流停电
 														 mod=2;//电池供电
-														// addAlarm(ACINPUT,0,STOP_SUPPLY);
+														 addAlarm(ACINPUT,0,STOP_SUPPLY);
 												    outAlarm[12]=1;
 												}
 								
 											 if(*((u16 *)&gpSysData[DCVOLTAGE])<gOutOwrVLimit)//电池欠压
 													 {
 															 if(gpAlarmbit->bit_OWR_V==0) 
-															 addAlarm(BATTSUPPLY_ALARM,0,LOW_VOLT);
+//															 addAlarm(BATTSUPPLY_ALARM,0,LOW_VOLT);
 															gpAlarmbit->bit_OWR_V=1;
 															 AlarmVolitage=1;
 													 }
@@ -965,7 +965,7 @@ void OnTickAlarm(void)
 												if(*((s16 *)(&gpSysData[TOTAL_BATTI]))<-15)//||(ModuleOnlineMessage[1]==0))
 												 {
 													 if(gpAlarmbit->bit_BATTSUPPLY_ALARM==0)
-																	addAlarm(BATTSUPPLY_ALARM,0,NO);
+//																	addAlarm(BATTSUPPLY_ALARM,0,NO);
 																	gpAlarmbit->bit_BATTSUPPLY_ALARM=1;
 												 }
 												 else
@@ -1050,31 +1050,31 @@ void OnTickAlarm(void)
 								
 							}		
 							
-							if(*((u16 *)&gpSysData[DCVOLTAGE])>5800)//固定过压下电阈值58.00V
-							{
-								downflag=0x80;
-								 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
-								 {  
-									 addAlarm(BATTDOWN_ALARM,0,NO);
-										 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
-								 }
-								 if(gbattDownDelay==0)
-									pgh52c0->m_do._doBit.output2=1;//DO b2对于应OC11 电池下电
-							}
-							else
-							{
-								if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)//固定过压恢复电压57.00V
-										{
-											 pgh52c0->m_do._doBit.output2=0;//DO对于应DO11
-											downflag=0;
-											 if(gpAlarmbit->bit_BATTDOWN_ALARM ==1)
-											 {
-												 minusAlarm(BATTDOWN_ALARM,0,NO);
-												 gbattDownDelay=30;
-											 }
-											gpAlarmbit->bit_BATTDOWN_ALARM=0; 
-										}
-							}
+//							if(*((u16 *)&gpSysData[DCVOLTAGE])>5800)//固定过压下电阈值58.00V
+//							{
+//								downflag=0x80;
+//								 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
+//								 {  
+//									 addAlarm(BATTDOWN_ALARM,0,NO);
+//										 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
+//								 }
+//								 if(gbattDownDelay==0)
+//									pgh52c0->m_do._doBit.output2=1;//DO b2对于应OC11 电池下电
+//							}
+//							else
+//							{
+//								if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)//固定过压恢复电压57.00V
+//										{
+//											 pgh52c0->m_do._doBit.output2=0;//DO对于应DO11
+//											downflag=0;
+//											 if(gpAlarmbit->bit_BATTDOWN_ALARM ==1)
+//											 {
+//												 minusAlarm(BATTDOWN_ALARM,0,NO);
+//												 gbattDownDelay=30;
+//											 }
+//											gpAlarmbit->bit_BATTDOWN_ALARM=0; 
+//										}
+//							}
 
               //电池供电故障
              if(ghadbattflag==0)	

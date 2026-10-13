@@ -2,6 +2,8 @@
 #include "globalval.h"
 #include "battery.h"
 
+extern s16 gTestBattI;   //【调试】假电池电流(0.1A)，定义在 battery.cpp
+
 u8 ghadbattflag = 1; // 测试 暂时认为有电池接入
 u8 setPowerLimitFlag;
 
@@ -573,24 +575,24 @@ void Monitor::LimitI(void *prule)
 	u8 mscrCount = 0;			   // 光伏模块数量
 	u8 phaddrcount[3] = {0, 0, 0}; // 记录各相位模块的数目
 
-	if (setPowerLimitFlag == 1) // 设置单相限流
-	{
-		if (limitIaddr[limitcount] != -1)
-		{
-			u16 *vp16data = (u16 *)pModuledata->GetDataAddr(LIMITCURRENT);
-			((CanRuleLn *)prule)->m_setData = vp16data[limitIaddr[limitcount]];
-			((CanRuleLn *)prule)->m_setAddr = limitIaddr[limitcount] + 1;
-			((CanRuleLn *)prule)->m_isCmd = 1;
-			((CanRuleLn *)prule)->m_setCmd = SET_CURRENT_LIMIT;
-			limitcount++;
-			return; // 设置某一个模块的限流值后，立即返回，准备设置下一个，直流设置完毕
-		}
-		else
-		{
-			setPowerLimitFlag = 0;
-			limitcount = 0;
-		}
-	}
+//	if (setPowerLimitFlag == 1) // 设置单相限流
+//	{
+//		if (limitIaddr[limitcount] != -1)
+//		{
+//			u16 *vp16data = (u16 *)pModuledata->GetDataAddr(LIMITCURRENT);
+//			((CanRuleLn *)prule)->m_setData = vp16data[limitIaddr[limitcount]];
+//			((CanRuleLn *)prule)->m_setAddr = limitIaddr[limitcount] + 1;
+//			((CanRuleLn *)prule)->m_isCmd = 1;
+//			((CanRuleLn *)prule)->m_setCmd = SET_CURRENT_LIMIT;
+//			limitcount++;
+//			return; // 设置某一个模块的限流值后，立即返回，准备设置下一个，直流设置完毕
+//		}
+//		else
+//		{
+//			setPowerLimitFlag = 0;
+//			limitcount = 0;
+//		}
+//	}
 
 	// if(gMaxModuleCurr<180||gMaxModuleCurr>1100)gMaxModuleCurr=550;//若模块最大输出设置少30A或大于100A 最模块最大输出为75A
 
@@ -669,10 +671,10 @@ void Monitor::LimitI(void *prule)
 	
 
 	static s32 disVtmp = 0;
-	if(synflag)
+	if(synflag || (gTestBattI != 0))   //【调试】gTestBattI非0时强制进入本段并注入假电流
 	{
-			synflag = 0;
-			*((s16 *)&gpSysData[TOTAL_BATTI]) = totalBattI;
+		synflag=0;
+			*((s16 *)&gpSysData[TOTAL_BATTI]) = gTestBattI ? (s16)gTestBattI : totalBattI;
 			// SOC 停充判定：全部在线电池 >设定值(95%)停充，全部 <90% 恢复
 			static u8 stopCharge = 0;
 			u8 allAbove95 = 1;
@@ -732,25 +734,21 @@ void Monitor::LimitI(void *prule)
 
 			// 钳位到 limitV
 			u32 tmpp = (adjSetV + disVtmp);
-//			if((*m_pbattI) > 0)//充电时
 //			{
 				if(tmpp < limitV) {
 						((CanRuleLn *)prule)->m_vfloat = tmpp;
 						((CanRuleLn *)prule)->m_vequal = tmpp;
 				}
-				else if(tmpp > limitV) {
+				else  {
 						((CanRuleLn *)prule)->m_vfloat = limitV;
 						((CanRuleLn *)prule)->m_vequal = limitV;
 				}
-//			}
-//			else//放电
-//			{
-//						((CanRuleLn *)prule)->m_vfloat = limitV;
-//						((CanRuleLn *)prule)->m_vequal = limitV;
-//			}
-
+ 
 	}
-
+//	else
+//	{
+//	((CanRuleLn *)prule)->m_vfloat=(u32)(gSetfloatV*10);
+//	}
 
 	
 

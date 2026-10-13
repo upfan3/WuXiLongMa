@@ -15,6 +15,7 @@ Queue<u8> *m_psenddat;
 Ts_gpio *m_pCtrIo;
 u8 m_tail;
 u8 m_rendflag;
+u8 m_frameEnd;   // 线路空闲(帧结束)标志: 由 USART IDLE 中断置位
 //u8 m_Exdflag;
 //u8 * m_Exdatabuf;
 //u16 m_Exlen;
@@ -36,7 +37,7 @@ void ClearRxBuf(void);                   // 清空接收缓冲
 static void IRQpfn(UsartPort &s);
 void EnableRecv(void);
 void DisableRecv(void);
-void CRCcheck(u8 *pdat,u8 len);
+void CRCcheck(u8 *pdat,u16 len);
  void onRecvFrame(PTRFUN1 pFun=NULL);
 bool onRecvCommon(PTRFUN1 pFun);
 void	onRecvModulebus(PTRFUN1 pFun);

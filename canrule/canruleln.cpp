@@ -1,6 +1,12 @@
 #include "canruleln.h"
+#include "globalval.h"  
 
 #define USE_OPT 0//定议是否使用光伏
+
+// 夜间屏蔽时段（小时，24小时制）
+#define PV_LOWV_SHIELD_START   18   // 18:00 开始屏蔽
+#define PV_LOWV_SHIELD_END      8   // 次日 08:00 解除
+
 
 u32 romveModuleMasklist;
 
@@ -12,6 +18,8 @@ u32 MAlarm_TempH=0;//模块过温告警
 u16 gVac[7]={0,0,0,0,0,0,0};
 
 u8 acOnlineTimer[3]={0xFF,0xFF,0xFF};
+u32 ACsnbuf[30];	//整流模块序列号
+u32 DCsnbuf[30];	//光伏模块序列号
 extern u16 gsafedisV;
 extern u8 gmoduleInputLowV;
 CanRuleLn gCanRuleLn;
@@ -27,6 +35,19 @@ extern u32 gTotalOcrEnergy;
 extern u32 gDayOcrEnergy;
 extern u32 gMonOcrEnergy;
 extern u32 gYearOcrEnergy;
+extern u16 gOcrdiffV;  //光伏电压差
+
+// 当前小时是否落在屏蔽区间内（支持跨零点）
+static u8 PvLowVShieldNow(void)
+{
+    u8 h = (u8)gTimer.hour;
+
+    if(PV_LOWV_SHIELD_START == PV_LOWV_SHIELD_END) return 0;          // 空区间
+    if(PV_LOWV_SHIELD_START <  PV_LOWV_SHIELD_END)                     // 不跨零点，如 8~18
+        return (u8)(h >= PV_LOWV_SHIELD_START && h < PV_LOWV_SHIELD_END);
+
+    return (u8)(h >= PV_LOWV_SHIELD_START || h < PV_LOWV_SHIELD_END);  // 跨零点，如 18~8
+}
 
 CanRuleLn::CanRuleLn()
 {
@@ -48,7 +69,7 @@ CanRuleLn::CanRuleLn()
 	  m_cmdlist[4]= CMD_GET_AC_C;
 	  m_cmdlist[5]= CMD_GET_AC_F;
 	  m_cmdlist[6]= CMD_SET_OUT_VOLTAGE;
-	  m_cmdlist[7]= CMD_SET_CURRENT_LIMIT;
+	  m_cmdlist[7]= CMD_GET_PS;
 	  m_cmdlist[8]= CMD_GET_PS;
 	  m_cmdlist[9]= CMD_GET_AC_F;
 		m_cmdlist[10]= CMD_GET_TMP;
@@ -307,12 +328,30 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 								 {  
 									    if((((u32)1<<i)&m_ModuleAddrlist)==0)//找到未分配的地址
 											{
-												  
+														
 												 if(m_MoudleCount<30)
 												 {
 												  pSn->st_addr=i+1;//设置地址
 												  m_MoudleCount++; 
 												  m_ModuleAddrlist|=((u32)1<<i);//将地址列表对应位置1，表示该位置已占用
+													 
+												//新增存储序列号，用于从小到大排序
+												 if(pid->st_systemType==ACDC)
+												 {
+													 ACsnbuf[i]=pSn->st_snL;
+													 DCsnbuf[i]=0;
+												 }
+												 else  if(pid->st_systemType==DCDC)
+												 {
+													 DCsnbuf[i]=pSn->st_snL;
+													 ACsnbuf[i]=0;
+												 }
+												 else	//双向DCDC
+												 {
+													  ACsnbuf[i]=0;
+													 DCsnbuf[i]=0;
+												 }
+													 
 												  break;
 												 }
 
@@ -595,7 +634,8 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																			 }
 															         else
 																       pv8dat[testaddr]=1;
-													pv8dat=((u8 *)pdatabase->GetDataAddr(PHASEPOSITION));			 
+													pv8dat=((u8 *)pdatabase->GetDataAddr(PHASEPOSITION));	
+													u8 *ptype=((u8 *)pdatabase->GetDataAddr(MODULETYPE));   // ← 新增																			 
 																				 
 															         if((((u8)(tmpdat>>4))&0x01)!=0)//模块低压
 																			 {
@@ -633,8 +673,23 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 																						}
 																			 }
 															
-															
-															
+																			if(ptype[testaddr]==DCDC || ptype[testaddr]==DCDC_OFF)  // 光伏：输入欠压告警
+																			{
+																					if(PvLowVShieldNow())
+																					{
+																							minusAlarm(MODULE,testaddr+1,LOW_VOLT);   // 夜间：清掉，不报
+																					}
+																					else if((((u8)(tmpdat>>4))&0x01)!=0)
+																					{
+																							addAlarm(MODULE,testaddr+1,LOW_VOLT);
+																					}
+																					else
+																					{
+																							minusAlarm(MODULE,testaddr+1,LOW_VOLT);
+																					}
+																			}
+
+																			
 													
 													
 												}
@@ -797,13 +852,13 @@ u8 CanRuleLn::DuleWithData(PCanBuf pCanbuf,DATABASE *pdatabase)
 										{ 
 										
 														u32 *pvdat=((u32 *)pdatabase->GetDataAddr(ENERGY1));//OLD
-														//u32 *pvdat2=((u32 *)pdatabase->GetDataAddr(ENERGY2));//SUM
+														u32 *pvdat2=((u32 *)pdatabase->GetDataAddr(ENERGY2));//SUM
 										 
 													   u32 tmpdat=bswap_32(plndat->st_cmdData);//NEW
 								               
 										          if((tmpdat>=pvdat[testaddr])&&pvdat[testaddr]!=0)//新值大于旧值 pvdat[testaddr]!=0排除监控重启时，光伏电能非零时，重复计入初始值
 															 {
-																  // pvdat2[testaddr]+=(tmpdat-pvdat[testaddr]); //单个光伏模块电能
+																   pvdat2[testaddr]+=(tmpdat-pvdat[testaddr]); //单个光伏模块电能
 																 
 																   
 																 
@@ -981,11 +1036,15 @@ bool  CanRuleLn::PollingModuleCmd(PCanBuf pCanbuf)
 								{
 									if(prol==DCDC)// m_vfloat+=500;
 						      { 
-										plndat->st_cmdData=bswap_32(m_vfloat+500);//浮充电压
+										
+										plndat->st_cmdData=bswap_32(m_vfloat+gOcrdiffV);//浮充电压
 									}
 									else
 									{
-										plndat->st_cmdData=bswap_32(m_vfloat);//浮充电压
+										if(m_vfloat >Rec_Vol)m_vfloat=Rec_Vol;
+										if(m_vfloat<47000)m_vfloat = 47000;
+									
+										plndat->st_cmdData = bswap_32(m_vfloat);
 										
 									}
 											
@@ -994,11 +1053,14 @@ bool  CanRuleLn::PollingModuleCmd(PCanBuf pCanbuf)
 								{
 									if(prol==DCDC) //m_vequal+=500;
 									{
-										plndat->st_cmdData=bswap_32(m_vequal+500);	//均充电压	
+										plndat->st_cmdData=bswap_32(m_vequal);	//均充电压	
 									}
 									else
 									{
-										plndat->st_cmdData=bswap_32(m_vequal);	//均充电压	
+										u32 tmpV = m_vequal;                 
+										if(tmpV > Rec_Vol) tmpV = Rec_Vol;
+										if(tmpV < 47000) tmpV = 47000;
+										plndat->st_cmdData = bswap_32(tmpV);//均充电压	
 									}
 								}
 							  else if(m_floatorequal==(u8)TEST_MOD)
@@ -1039,7 +1101,7 @@ bool  CanRuleLn::PollingModuleCmd(PCanBuf pCanbuf)
 									plndat->st_mType=SET_DATA;
 								 if(prol==ACDC)
 								 {
-								    plndat->st_cmdData=bswap_32(m_Ilimit);	
+//								    plndat->st_cmdData=bswap_32(m_Ilimit);	
 									 
 								 }
 								 else if(prol==DCDC)

@@ -1,7 +1,7 @@
 --cpu Cortex-M3
 ".\objects\main.o"
-".\objects\i2c.o"
 ".\objects\can.o"
+".\objects\i2c.o"
 ".\objects\usart.o"
 ".\objects\oled_display.o"
 ".\objects\adc.o"

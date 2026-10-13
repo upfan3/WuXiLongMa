@@ -111,7 +111,7 @@ const u8 * ALarmList[]={(const u8 *)"ÎÞ",(const u8 *)"Êä³öµçÑ¹",(const u8 *)"µç³
 										 ,(const u8 *)"Äæ±äÆ÷",(const u8 *)"»·¾³ÎÂ¶È"
 										 ,(const u8 *)"ÊÐµçÊäÈë",(const u8 *)"Ïû·ÀÆô¶¯"
 										 ,(const u8 *)"·ÀÀ×¿ª¹Ø"
-										 ,(const u8 *)"µç³ØÈÛË¿",(const u8 *)"ÈÛË¿(1)",(const u8 *)"ÈÛË¿(2)",(const u8 *)"ÎÞ"//,(const u8 *)"½»Á÷Êä³ö"
+										 ,(const u8 *)"µç³ØÈÛË¿",(const u8 *)"µç³Ø¿ª¹Ø",(const u8 *)"ÈÛË¿(2)",(const u8 *)"ÎÞ"//,(const u8 *)"½»Á÷Êä³ö"
                       ,NULL
 										 ,(const u8 *)" ",(const u8 *)"OutputVolt",(const u8 *)"BattCurr"
 	                   ,(const u8 *)"Volt A",(const u8 *)"Volt B",(const u8 *)"Volt C"
@@ -217,7 +217,7 @@ const u8 * ALarmList2[]={
 										 ,(const u8 *)"·ç»ú",(const u8 *)"¿Õµ÷"
 										 ,(const u8 *)"ÊÐµçÊäÈë",(const u8 *)"Ïû·ÀÆô¶¯"
 										 ,(const u8 *)"·ÀÀ×¿ª¹Ø"
-										 ,(const u8 *)"µç³ØÈÛË¿",(const u8 *)"ÈÛË¿(1)",(const u8 *)"ÈÛË¿(2)",(const u8 *)"ÎÞ"//,(const u8 *)"½»Á÷Êä³ö"
+										 ,(const u8 *)"µç³ØÈÛË¿",(const u8 *)"µç³Ø¿ª¹Ø",(const u8 *)"ÈÛË¿(2)",(const u8 *)"ÎÞ"//,(const u8 *)"½»Á÷Êä³ö"
                      ,NULL
                       ,(const u8 *)"Door",(const u8 *)"Water",(const u8 *)"Smog" ,(const u8 *)"SPD"
 										 ,(const u8 *)"FAN",(const u8 *)"A/C"
@@ -233,7 +233,7 @@ void *Behaviorlist[]={BehaviorList};
 void *ALarmNblist[]={ALarmnbList};
 void *AlarmStatuslist[]={ALarmnbList,ALarmStatusFlag2};
 
-const u8 *outPutAlarmlist[]={(const u8 *)"ÎÞ",(const u8 *)"ÊäÈë¹ÊÕÏ¸æ¾¯",(const u8 *)"Êä³öµçÑ¹¸æ¾¯",(const u8 *)"Ä£¿é¹ÊÕÏ¸æ¾¯",(const u8 *)"ÈÛË¿¸æ¾¯",(const u8 *)"»·¾³¸æ¾¯",(const u8 *)"¹«¹²¸æ¾¯",
+const u8 *outPutAlarmlist[]={(const u8 *)"ÎÞ",(const u8 *)"ÊäÈë¹ÊÕÏ¸æ¾¯",(const u8 *)"Ö±Á÷µçÑ¹¸æ¾¯",(const u8 *)"Ä£¿é¹ÊÕÏ¸æ¾¯",(const u8 *)"ÈÛË¿¸æ¾¯",(const u8 *)"»·¾³¸æ¾¯",(const u8 *)"¹«¹²¸æ¾¯",
                              (const u8 *)"ÎÂ¶È¸ß¸æ¾¯",(const u8 *)"ï®µç³Ø¹ÊÕÏ¸æ¾¯",(const u8 *)"Æô¶¯¼ÓÈÈ",(const u8 *)"Æô¶¯·¢µç»ú",(const u8 *)"¸ºÔØÏÂµç",(const u8 *)"µç³ØÏÂµç",(const u8 *)"Í£µç",
 														 (const u8 *)"Êä³öµÍÑ¹¸æ¾¯",(const u8 *)"ÃÅ½û¸æ¾¯",(const u8 *)"ÑÌÎí¸æ¾¯",(const u8 *)"Ë®½þ¸æ¾¯",(const u8 *)"·ÀÀ×Æ÷¸æ¾¯",NULL,
 														 (const u8 *)" ",(const u8 *)"InputFault",(const u8 *)"OutputVolt",(const u8 *)"ModuleFault",(const u8 *)"Fuse alarm",(const u8 *)"Environment",(const u8 *)"Public",
@@ -484,7 +484,7 @@ u8 setMenu(Item **ppItem)
 		          SetScreenItem(NULL,(u8 *)"½ØÖ¹µçÑ¹ÉèÖÃ %G.3V",(u8 *)"UV Vol Set %G.3V", &pdisDisPlayData[0], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
 							SetScreenItem(NULL,(u8 *)"»Ö¸´µçÑ¹ÉèÖÃ %G.3V",(u8 *)"UVrecover Set %G.3V",&pdisDisPlayData[2], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
 							SetScreenItem(NULL,(u8 *)"SOC¸æ¾¯ÉèÖÃ %F.2%",(u8 *)"SOC warn Set %F.2%",&pdisDisPlayData[4], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
-							SetScreenItem(NULL,(u8 *)"¹â·ü½ØÖ¹SOCÉèÖÃ %d%",(u8 *)"PV Cutoff SOC %d%",&pdisDisPlayData[6], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
+							SetScreenItem(NULL,(u8 *)"µç³Ø½ØÖ¹SOCÉèÖÃ %d%",(u8 *)"Batt Cutoff SOC %d%",&pdisDisPlayData[6], NULL,MODIFI_PARA|SCREEN_TWO_BYTE);//
 					SetScreenItem(NULL);//½áÊø
 					return 1;
 			  }
@@ -604,7 +604,7 @@ u8 setMenu(Item **ppItem)
 //					SetScreenItem(NULL,   (u8 *)"µç³ØSOC     %F.2%" ,(u8 *)"SOC        %F.2%",      &gpSysData[BATT_SOC],0,SCREEN_TWO_BYTE);//
 //					SetScreenItem(NULL,   (u8 *)"·ÅµçµçÁ¿    %F.1Ah" ,(u8 *)"Disch Cap  %F.1Ah",			  &pMonitor->m_vailDischarge,0,SCREEN_TWO_BYTE);
 //				  SetScreenItem(NULL,   (u8 *)"ºó±¸Ê±¼ä    %F.1min",(u8 *)"BackupTime %F.1min",  	&pdisDisPlayData[13],0,SCREEN_TWO_BYTE);
-  			  SetScreenItem(NULL,   (u8 *)"µç³ØÎÂ¶È    %F.2¡æ" ,(u8 *)"Temp       %F.2¡æ",		  &gpSysData[ENV_TEMP],0,SCREEN_TWO_BYTE);//
+   			  SetScreenItem(NULL,   (u8 *)"ÎÂ¶È    %F.2¡æ" ,(u8 *)"Temp       %F.2¡æ",		  &gpSysData[ENV_TEMP],0,SCREEN_TWO_BYTE);//
 //				  SetScreenItem(NULL,   (u8 *)"Êª¶È         %D%"   ,(u8 *)"HUM        %D%",			    &gpSysData[HUMIDITY],0,SCREEN_TWO_BYTE);
 					SetScreenItem(NULL);//½áÊø
 				 return 1;
@@ -692,8 +692,8 @@ u8 setMenu(Item **ppItem)
 		 }
 			else if(ppItem==&pBATTERYData)//ï®µç³Ø²ÎÊý½çÃæ
 			{
-				
 				battID[0]=1;
+				//if(battID[0]==0 || battID[0]>battID[1]) battID[0]=1;   // keep last selected battery, do not force 1
 				pBATTERYData=pdisPlayItem;
 				
 			
@@ -702,6 +702,7 @@ u8 setMenu(Item **ppItem)
 				{
 						SetScreenItem(pBATTERYData,(u8 *)"µ±Ç°µç³Ø        %O/$O", (u8 *)"BattID  %O/$O", &battID, NULL, MODIFI_PARA);
 //						SetScreenItem(NULL,(u8 *)"×ÜÏßµçÑ¹    %F.2V",      (u8 *)"Bus Volt  %F.2V",      &pdisDisPlayData[0],  NULL, SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,(u8 *)"ÔÚÏßÊ±¼ä    %d",      (u8 *)"Batt Volt %F.2V",      &pdisDisPlayData[22],  NULL, SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,(u8 *)"µç³ØµçÑ¹    %F.2V",      (u8 *)"Batt Volt %F.2V",      &pdisDisPlayData[2],  NULL, SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,(u8 *)"µç³ØµçÁ÷    %F.2A",      (u8 *)"Batt Curr %F.2A",      &pdisDisPlayData[4],  NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"Ibat        %F.2A",      (u8 *)"Ibat      %F.2A",      &pdisDisPlayData[32], NULL, SCREEN_TWO_BYTE);
@@ -714,7 +715,7 @@ u8 setMenu(Item **ppItem)
 					//						SetScreenItem(NULL,(u8 *)"µç³ØÐ¾Êý    %D¸ö",       (u8 *)"Cell Count  %D",         &pdisDisPlayData[10], NULL, MODIFI_PARA);
 
 						
-						SetScreenItem(NULL,(u8 *)"µ¥ÌåµçÑ¹ %F.3-%F.3V",    (u8 *)"CellVolt %F.3-%F.3V",   &pdisDisPlayData[28], (u8 *)(&pBattCellVMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,(u8 *)"µ¥ÌåµçÑ¹ %F.3-%F.3V",    (u8 *)"CellVolt %F.3-%F.3V",   &pdisDisPlayData[16], (u8 *)(&pBattCellVMenu), NEXT_SCREEN|SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"¶î¶¨ÈÝÁ¿    %F.2AH",     (u8 *)"Rated Cap   %F.2AH",     &pdisDisPlayData[16],  NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"MOS³ä±ÕºÏ   %l",          (u8 *)"MOS Charge %l",          OnOffLis,             NULL, MODIFI_PARA);
 //						SetScreenItem(NULL,(u8 *)"MOS·Å±ÕºÏ   %l",          (u8 *)"MOS Discharge %l",       OnOffLis,             NULL, MODIFI_PARA);
@@ -812,6 +813,10 @@ u8 setMenu(Item **ppItem)
 				 para16[2]=gtmpFactor16;
 			   para16[3]=gSetBattC;
          para16[4]=gSetBattLimitPerC;
+				
+				 para16[7]=Rec_Vol;
+				
+				 para16[13] = gOcrdiffV;//2627
 
 				 u8 *para8=(u8 *)&para16[5];
 				 para8[0]=pMonitor->m_workMode;
@@ -828,7 +833,9 @@ u8 setMenu(Item **ppItem)
 					SetScreenItem(pBattParaSetMenu,(u8 *)"ÊÖ¶¯¹¤×÷Ä£Ê½ %l ",(u8 *)"Manual %l ",ChangeModList,&para8[0],MODIFI_PARA);//
 					SetScreenItem(NULL,           (u8 *)"¸¡³äµçÑ¹      %F.2V ",(u8 *)"Float volt   %F.2V ",& para16[0],(u8*)&gSetfloatV,MODIFI_PARA|SCREEN_TWO_BYTE);//
 					SetScreenItem(NULL,           (u8 *)"¾ù³äµçÑ¹      %F.2V ",(u8 *)"Equal volt   %F.2V ",& para16[1],(u8*)&gSetequalV,MODIFI_PARA|SCREEN_TWO_BYTE);//
-					SetScreenItem(NULL,           (u8 *)"ÎÂ¶È²¹³¥Ê¹ÄÜ  %l"    ,(u8 *)"TempCompEn   %l",OnOffLis,  &para8[1],MODIFI_PARA|SCREEN_TWO_BYTE);
+					SetScreenItem(NULL,           (u8 *)"ÕûÁ÷ÉÏÏÞµçÑ¹ %G.3V",(u8 *)"Max REC diff %G.3V ",& para16[7],(u8*)&Rec_Vol,MODIFI_PARA|SCREEN_TWO_BYTE);//	
+					SetScreenItem(NULL,           (u8 *)"¹â·üÑ¹²î   %F.3V",(u8 *)"PV vol diff %F.3V ",& para16[13],(u8*)&gOcrdiffV,MODIFI_PARA|SCREEN_TWO_BYTE);//
+					SetScreenItem(NULL,           (u8 *)"ÎÂ¶È²¹³¥Ê¹ÄÜ  %l"    ,(u8 *)"TempCompEn  	 %l",OnOffLis,  &para8[1],MODIFI_PARA|SCREEN_TWO_BYTE);
          	SetScreenItem(NULL,           (u8 *)"ÎÂ²¹ÏµÊý      %dmV/¡æ",(u8 *)"Temp ratio   %dmV/¡æ",& para16[2],(u8*)&gtmpFactor16,MODIFI_PARA|SCREEN_TWO_BYTE);
 					
 					SetScreenItem(NULL,            (u8 *)"×Üµç³ØÈÝÁ¿   %dAh" ,(u8 *)"Batt Cap      %dAh" ,&para16[3],(u8 *)&gSetBattC,MODIFI_PARA);

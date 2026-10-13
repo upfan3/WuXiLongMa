@@ -1668,7 +1668,13 @@ void SetBattParaSetMenu(Screen *pCurrentScreen)//电池参数设置
 		
 		else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_pParalist==(u8 *)&gSetfloatV)
 		{
-			                      CheckParaBoundary(&para16[0],4000 ,gSetequalV-10);  //浮充电压限制
+			                      u16 vmax = Rec_Vol / 10;              // 整流电压上限: mV → 0.01V
+			                      if(vmax > (u16)(gSetequalV - 10))     // 同时保住 浮充 < 均充
+			                          vmax = (u16)(gSetequalV - 10);
+			                      if(vmax < 4000) vmax = 4000;          // 防呆，别让上限低于下限
+
+			                      CheckParaBoundary(&para16[0], 4000, (s16)vmax);  //浮充电压限制
+														
 			
 			                 if(genterflag==1)
 											 {
@@ -1734,8 +1740,38 @@ void SetBattParaSetMenu(Screen *pCurrentScreen)//电池参数设置
 																		 }
 		}
 		
+		else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_pParalist==(u8*)&gOcrdiffV)
+		{
+			             CheckParaBoundary(&para16[13],0 ,8000);//光伏电压差
+			      if(genterflag==1)
+						{
+							  pgh52c0->savePara(&gOcrdiffV);
+								genterflag=0;									
+																		
+						}
+		}
 		
-		
+		else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_pParalist==(u8*)&Rec_Vol)//整流浮充电压
+		{
+			             CheckParaBoundaryU16(&para16[7],47000 ,56000);//
+			      if(genterflag==1)
+						{
+														  // 让已有设定不超过新的整流电压
+							  if(gSetfloatV > Rec_Vol/10)
+							  {
+							      gSetfloatV = Rec_Vol/10;
+							      pgh52c0->savePara(&gSetfloatV);
+							  }
+//							  if(gSetequalV > Rec_Vol/10)
+//							  {
+//							      gSetequalV = Rec_Vol/10;
+//							      pgh52c0->savePara(&gSetequalV);
+//							  }
+							  pgh52c0->savePara(&Rec_Vol);
+								genterflag=0;									
+																		
+						}
+		}
 		
 		 if(pCurrentScreen->m_EnterStatus!=3)
 			{
@@ -1746,7 +1782,8 @@ void SetBattParaSetMenu(Screen *pCurrentScreen)//电池参数设置
 				 para16[2]=gtmpFactor16;
 			   para16[3]=gSetBattC;
          para16[4]=gSetBattLimitPerC;
-
+				 para16[7]=Rec_Vol;
+				 para16[13]=gOcrdiffV;
 				
 				 para8[0]=pMonitor->m_workMode;
 				 para8[1]=gtmpCompEn;
@@ -2486,12 +2523,14 @@ void Update_BattData(Screen *pCurrentScreen)
 	(*(u16 *)&pdisDisPlayData[10])=batt[battID[0]-1].Cell_Num;	//电池芯数
 	(*(u16 *)&pdisDisPlayData[12])=batt[battID[0]-1].B_SOC* 100;		//SOC
 	(*(u16 *)&pdisDisPlayData[14])=batt[battID[0]-1].B_SOH* 100;		//SOH
-	(*(u16 *)&pdisDisPlayData[16])=batt[battID[0]-1].B_capacity;	//额定容量
-	(*(u16 *)&pdisDisPlayData[22])=batt[battID[0]-1].Set_BattA;//放电电流
-	(*(u16 *)&pdisDisPlayData[24])=batt[battID[0]-1].Last_Time;//剩余时间
-	(*(u16 *)&pdisDisPlayData[28])=batt[battID[0]-1].CellVMin;//最小单体电压
-	(*(u16 *)&pdisDisPlayData[30])=batt[battID[0]-1].CellVMax;//最大单体电压
-	(*(u16 *)&pdisDisPlayData[32])=batt[battID[0]-1].Ibat;		//充放电流
+//	(*(u16 *)&pdisDisPlayData[16])=batt[battID[0]-1].B_capacity;	//额定容量
+//	(*(u16 *)&pdisDisPlayData[22])=batt[battID[0]-1].Set_BattA;//放电电流
+//	(*(u16 *)&pdisDisPlayData[24])=batt[battID[0]-1].Last_Time;//剩余时间
+	(*(u16 *)&pdisDisPlayData[16])=batt[battID[0]-1].CellVMin;//最小单体电压
+	(*(u16 *)&pdisDisPlayData[18])=batt[battID[0]-1].CellVMax;//最大单体电压
+	(*(u16 *)&pdisDisPlayData[20])=batt[battID[0]-1].Ibat;		//充放电流
+	
+	(*(u16 *)&pdisDisPlayData[22])=batt[battID[0]-1].Nexttime;		//充放电流
 	//(*(u16 *)&pdisDisPlayData[34])=	batt[battID[0]-1].batteryCycleCount;//电池循环次数
 
 	
@@ -2521,9 +2560,14 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				batt[battID[0]-1].Batt_UV_protuct=*((u16 *)&pdisDisPlayData[0]);
-				
-			  BmsWriteMultiReg(battID[0], 0x0045, 1, &batt[battID[0]-1].Batt_UV_protuct);  
+				u16 vol = *((u16 *)&pdisDisPlayData[0]);
+			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
+			{
+				if(batt[i-1].Nexttime == 0) continue;         // 先判掉线
+				if(BmsWriteMultiRegAck(i, 0x0045, 1, &vol) == BMS_WR_OK)
+					batt[i-1].Batt_UV_protuct = vol;          // 写成功才更新缓存
+			}
+
 		 }
 		 
 	 }
@@ -2532,8 +2576,13 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				batt[battID[0]-1].Batt_UV_recover=*((u16 *)&pdisDisPlayData[2]);
-				BmsWriteMultiReg(battID[0],0x0046,1,&batt[battID[0]-1].Batt_UV_recover);
+				u16 vol = *((u16 *)&pdisDisPlayData[2]);
+			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
+			{
+				if(batt[i-1].Nexttime == 0) continue;
+				if(BmsWriteMultiRegAck(i, 0x0046, 1, &vol) == BMS_WR_OK)   // ← 0x0046
+					batt[i-1].Batt_UV_recover = vol;
+			}
 		 }
 		 
 	 }
@@ -2542,9 +2591,14 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				batt[battID[0]-1].B_SOC_Set=*((u16 *)&pdisDisPlayData[4]);
-				u16 val = batt[battID[0]-1].B_SOC_Set / 100;
-				BmsWriteMultiReg(battID[0],0x0070,1,&val);   // ×100量纲 → BMS UINT8 0~100
+				u16 vol = *((u16 *)&pdisDisPlayData[4]);   // 屏上 ×100 量纲
+				u16 val = vol / 100;                        // BMS 侧 UINT8 0~100
+			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
+			{
+				if(batt[i-1].Nexttime == 0) continue;
+				if(BmsWriteMultiRegAck(i, 0x0070, 1, &val) == BMS_WR_OK)
+					batt[i-1].B_SOC_Set = vol;
+			}
 		 }
 		 
 	 }
@@ -2553,9 +2607,9 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
+				CheckParaBoundary8(&pdisDisPlayData[6],95,100); 
 				pvSocBattSet=*((u16 *)&pdisDisPlayData[6]);
-//				u16 val = batt[battID[0]-1].B_SOC_PvSet / 100;
-//				BmsWriteMultiReg(battID[0],0x0070,1,&val);   // ×100量纲 → BMS UINT8 0~100
+				pgh52c0->savePara(&pvSocBattSet);
 		 }
 		 
 	 }

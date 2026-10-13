@@ -53,7 +53,7 @@ int main(void)
    fwdgt_enable();
 	
    InitData();
-
+  
 		gBmsTxMutex = xSemaphoreCreateMutex();
 					
 	   	

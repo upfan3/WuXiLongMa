@@ -13,7 +13,7 @@ void PORT_Task(void * pvParameters)
 	  pgh52c0->portOntick();
 		pgh52c0->SaveEnergyOnTick();
 		DownElectronicDetectAC();
-		
+		OutVDownOnTick();
 		
 		
 		delayalarm++;

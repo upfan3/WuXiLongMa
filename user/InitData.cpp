@@ -45,8 +45,9 @@ u16 gSetILimitCs=200; //0.1A  尖峰时段限流
 u16 gSetILimitCp=200; //0.1A  高峰时段限流
 u16 gSetILimitCn=200; //0.1A  平时段限流
 u16 gSetILimitCt=200; //0.1A  谷时段限流
-u16 gAcRateI=200;    //0.1空调额定电流
+//u16 gAcRateI=200;    //0.1空调额定电流
 u16 gAcRateP=500;    //0.01KW 5KW空调额定功率
+u16 gOcrdiffV = 4000; //4V  //光伏电压差
 u16 gtmpFactor16=52;  //两字节温度保偿  
 
 InputAlarm gInPutAlarm[13]={
@@ -95,6 +96,10 @@ u16 LowSOC =2000;//电池剩余容量低
 u16 HighLoadCurr = 9000;//负载电流过高 默认值900A
 u16 BDIAlarmValue = 1000;//电池放电不平衡度 默认值100A
 u16 Over_ChargeCurrent = 5000; //电池充电过流值 默认值500A
+u16 Rec_Vol=51000;//整流模块设置电压
+u16 pvSocBattSet =95;//电池SOC
+
+
 //在此处以上增加双字节参数
 	
 //单字节参数
@@ -244,7 +249,7 @@ void InitData()
 	 pModuledata->Append(MODULE_EFFICIEN);//模块效率
 	  pModuledata->Append(POWER);//功率
 	 pModuledata->Append(ENERGY1);//功率
-	// pModuledata->Append(ENERGY2);//功率
+	 pModuledata->Append(ENERGY2);//功率
 	 
 	 
 	 NCspace=(u8 *)pvPortMalloc(sizeof(u8)*(8));

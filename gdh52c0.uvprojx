@@ -414,14 +414,14 @@
               <FilePath>.\user\main.cpp</FilePath>
             </File>
             <File>
-              <FileName>i2c.cpp</FileName>
-              <FileType>8</FileType>
-              <FilePath>.\user\i2c.cpp</FilePath>
-            </File>
-            <File>
               <FileName>CAN.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>.\user\CAN.cpp</FilePath>
+            </File>
+            <File>
+              <FileName>i2c.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>.\user\i2c.cpp</FilePath>
             </File>
             <File>
               <FileName>USART.cpp</FileName>

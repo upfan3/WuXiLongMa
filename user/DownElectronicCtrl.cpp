@@ -4,8 +4,10 @@
 #include "globalval.h"
 u32 gAcStopTime[4]={5,5,5,5};
 u8 ticktimeDelay[4]={20,20,20,20};
+u8 ticktimeDelay_OV[2] = {5,30};//过压下电与恢复，延时计数
 u8 ticktimeAC[4]={0,0,0,0};
 u8 delayDownFlag[4]={0,0.0,0};
+u8 overVolflag = 0;
 extern u16 gVac[7];
 
 u8 acdelay=140;
@@ -39,17 +41,26 @@ void DownElectronicOnTick(void) //每秒调用1次
 				 if(ticktimeDelay[i]>0)
 				  ticktimeDelay[i]--;
 			}
-			else if(	
+			if(	
 				        (*((u16 *)&gpSysData[DCVOLTAGE])>5800)//当前总线电压高于该分路设定的过压下电电压
 						 )
 			{
-				 if(ticktimeDelay[i]>0)
-				  ticktimeDelay[i]--;
+				 if(ticktimeDelay_OV[i]>0)
+				  ticktimeDelay_OV[i]--;
 			}
-			
 			else
 			{
-				  ticktimeDelay[i]=20;//重置延时计数
+				ticktimeDelay_OV[0] = 5; // 重置延时计数
+			}
+	//过压下电恢复延时计数
+			if (*((u16 *)&gpSysData[DCVOLTAGE]) < 5700 && overVolflag==1)
+			{
+				if (ticktimeDelay_OV[1] > 0)
+					ticktimeDelay_OV[1]--;
+			}
+			else
+			{
+				ticktimeDelay_OV[1] = 30; // 重置延时计数
 			}
 			
 			
@@ -216,7 +227,60 @@ void setRelay(u8 ch,u8 act)
 				 else if(ch==4)
    				pgh52c0->m_do._doBit.output6=act;//   b1-OC7
 }
-u8 overVolflag = 0;
+
+u8 Outactflag=0;//下电标志
+void OutVDownOnTick(void) // 每秒调用1次
+{
+//	u16 Min_LDVoltage=0;//最小下电电压
+//			for (u8 i = 0; i < 4; i++)
+//		 {
+//			 if(Min_LDVoltage<gDcParam0[i].st_LDVoltage)
+//			 Min_LDVoltage=gDcParam0[i].st_LDVoltage;
+//		 }
+			// 过压电压下电
+			if ((((*((u16 *)&gpSysData[DCVOLTAGE]) > 5800)) && (ticktimeDelay_OV[0] == 0)))
+			{
+				if(overVolflag==0){
+//					addAlarm(OUT_V, 0, UNNOMAL);
+				  overVolflag=1;//标记过压下电
+					}
+			}
+			//过压下电电压恢复,但是不能低于低压下电电压
+			if ((*((u16 *)&gpSysData[DCVOLTAGE]) < 5700)&& (ticktimeDelay_OV[1] == 0)&&overVolflag==1)
+			{
+				if(overVolflag==1){
+//				minusAlarm(OUT_V, 0, UNNOMAL);
+				overVolflag=0;
+				}
+			}		
+
+			if(overVolflag==1)
+				{
+				  if (Outactflag == 0) // 下电操作
+					  {
+					  Outactflag = 1;
+					for (u8 i = 0; i < 4; i++)
+					{
+				setRelay(i + 1, 1);	 // 断开接触器，下电操作
+				minusAlarm(MONITOR_BRANCH, i + 1, DOWNELE);			
+					}						
+					pgh52c0->m_do._doBit.output2 = 1; // DO b2对于应OC11 电池下电
+				}
+					  }						
+					else
+					{
+					if (Outactflag == 1)
+							{						
+						for (u8 i = 0; i < 4; i++)
+						{		 
+							setRelay(i + 1, 0);	 // 闭合接触器，上电操作
+						}
+		   pgh52c0->m_do._doBit.output2 = 0; // DO b2对于应OC11 电池上电	
+			Outactflag = 0;		 
+					 }							
+				}
+}
+
 void DownElectronicCtrl(void)
 {  u8  i;
 	 u16 *precoverV=&recoverV1;
@@ -338,34 +402,34 @@ void DownElectronicCtrl(void)
 														 
 			 }
 			 
-				//过压下电：母线电压高于设定阈值(58.00V)且经20s确认后，断开接触器下电
-			if(((*((u16 *)&gpSysData[DCVOLTAGE])>5800))&&(ticktimeDelay[i]==0))
-			{
-					if((locdDownFlag&tmp)==0)//下电操作
-								{
-										overVolflag=1;
-										locdDownFlag|=tmp;	
-										setRelay(i+1,1);// 断开接触器，下电操作  
-										addAlarm(MONITOR_BRANCH,i+1,DOWNELE);
-										pDC8data[i]|=0x01;
-								}
-			}
-			//电压回落到恢复电压以下，恢复供电
-			if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)
-			{
-						if( (locdDownFlag&tmp)!=0)
-								{
-									if(overVolflag)
-									{
-										overVolflag = 0;
-										locdDownFlag&=~tmp;
-										setRelay(i+1,0);// 接上接触器，恢复供电
-										minusAlarm(MONITOR_BRANCH,i+1,DOWNELE);
-										pDC8data[i]&=0xFE;
-									}
+//				//过压下电：母线电压高于设定阈值(58.00V)且经20s确认后，断开接触器下电
+//			if(((*((u16 *)&gpSysData[DCVOLTAGE])>5800))&&(ticktimeDelay[i]==0))
+//			{
+//					if((locdDownFlag&tmp)==0)//下电操作
+//								{
+//										overVolflag=1;
+//										locdDownFlag|=tmp;	
+//										setRelay(i+1,1);// 断开接触器，下电操作  
+//										addAlarm(MONITOR_BRANCH,i+1,DOWNELE);
+//										pDC8data[i]|=0x01;
+//								}
+//			}
+//			//电压回落到恢复电压以下，恢复供电
+//			if(*((u16 *)&gpSysData[DCVOLTAGE])<5700)
+//			{
+//						if( (locdDownFlag&tmp)!=0)
+//								{
+//									if(overVolflag)
+//									{
+//										overVolflag = 0;
+//										locdDownFlag&=~tmp;
+//										setRelay(i+1,0);// 接上接触器，恢复供电
+//										minusAlarm(MONITOR_BRANCH,i+1,DOWNELE);
+//										pDC8data[i]&=0xFE;
+//									}
 
-								}
-			}
+//								}
+//			}
 			 
 			 tmp<<=1;
 			 
