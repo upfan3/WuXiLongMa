@@ -28,6 +28,8 @@ s16 gTestBattI = 0;  //【调试】假电池电流(0.1A)=10.5A，非0时替代�
                        //  ★ 测试完成后请改回 0 ★
 u32 totalSOC = 10000;
 u32 totalSOH = 0;
+u8 gBattWarnFlag = 0;   // 锂电(BMS)告警汇总: 任一节电池有告警=1, 全部恢复=0
+
 
 
 static u8 battIRecv[LI_BATTERY_NUM] = {0};   // 各电池电流数据是否已收到
@@ -499,6 +501,16 @@ void SetBattWarning(void)
 								 }
 							}
 			}
+			
+			    gBattWarnFlag = 0;
+    for(u8 i=0;i<LI_BATTERY_NUM;i++)
+    {
+					if((batt[i].Nexttime!=0) && (batt[i].prBattWarning!=0))
+					{
+							gBattWarnFlag = 1;
+							break;
+					}
+    }
 }
 
 bool synflag = 0;

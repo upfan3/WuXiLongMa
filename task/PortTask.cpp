@@ -9,7 +9,7 @@ void PORT_Task(void * pvParameters)
 	  while(1)
 	{
 		
-		DownElectronicCtrl();
+//		DownElectronicCtrl();
 	  pgh52c0->portOntick();
 		pgh52c0->SaveEnergyOnTick();
 		DownElectronicDetectAC();

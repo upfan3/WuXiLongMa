@@ -9,6 +9,7 @@ u8 alarmdisplay[3]={0,0,0};
 u8 alarmCount[]={0,0,0};	
 u8 outAlarm[18]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
 
+
 u8 acAlarmV[8],AlarmVolitage,ACstopflag,mod,galram=0,downflag,battbreak,locdDownFlag;
 u32  moduleBreakFlag=0 ,modulecomm=0,moduleCommBreakFlag=0;
 
@@ -491,9 +492,9 @@ void OnTickAlarm(void)
 							 		 
 							if(pgACmointor->st_Frq>gOverFLimit/10)//频率过高
 							 {
-								if(gpAlarmbit->bit_OVER_FRQ==0) 
-//								 addAlarm(FRQ,0,HIGH_);
-								 gpAlarmbit->bit_OVER_FRQ=1;
+//								if(gpAlarmbit->bit_OVER_FRQ==0) 
+////								 addAlarm(FRQ,0,HIGH_);
+//								 gpAlarmbit->bit_OVER_FRQ=1;
 								 acAlarmV[3]=2;
 							 }
 							 else if(pgACmointor->st_Frq<(gOverFLimit/10-5))
@@ -520,11 +521,11 @@ void OnTickAlarm(void)
 								
 											 if(*((u16 *)&gpSysData[DCVOLTAGE])<gOutOwrVLimit)//电池欠压
 													 {
-															 if(gpAlarmbit->bit_OWR_V==0) 
+//															 if(gpAlarmbit->bit_OWR_V==0) 
 //															 addAlarm(BATTSUPPLY_ALARM,0,LOW_VOLT);
-															gpAlarmbit->bit_OWR_V=1;
-															 AlarmVolitage=1;
-													 }
+//															gpAlarmbit->bit_OWR_V=1;
+//															 AlarmVolitage=1;
+													 }	
 													 else if(*((u16 *)&gpSysData[DCVOLTAGE])>(gOutOwrVLimit+10))
 													 {
 															 if(gpAlarmbit->bit_OWR_V==1) 
@@ -964,9 +965,9 @@ void OnTickAlarm(void)
 												//if((*((s16 *)(&gpSysData[TOTAL_BATTI]))<-15)||(ModuleOnlineMessage[1]==0))
 												if(*((s16 *)(&gpSysData[TOTAL_BATTI]))<-15)//||(ModuleOnlineMessage[1]==0))
 												 {
-													 if(gpAlarmbit->bit_BATTSUPPLY_ALARM==0)
+//													 if(gpAlarmbit->bit_BATTSUPPLY_ALARM==0)
 //																	addAlarm(BATTSUPPLY_ALARM,0,NO);
-																	gpAlarmbit->bit_BATTSUPPLY_ALARM=1;
+//																	gpAlarmbit->bit_BATTSUPPLY_ALARM=1;
 												 }
 												 else
 												 {
@@ -991,8 +992,8 @@ void OnTickAlarm(void)
 									downflag=0x80;
 									 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
 									 {  
-										 addAlarm(BATTDOWN_ALARM,0,NO);
-											 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
+//										 addAlarm(BATTDOWN_ALARM,0,NO);
+//											 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
 											//gsecondtimer2=0;
 									 }
 									 if(gbattDownDelay==0)
@@ -1021,10 +1022,10 @@ void OnTickAlarm(void)
 											{
 													pgh52c0->m_do._doBit.output2=1;//DO b2对于应DO11 电池下电
 													downflag=0x80;
-													 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
-														 addAlarm(BATTDOWN_ALARM,0,NO);
-														 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
-												 
+//													 if(gpAlarmbit->bit_BATTDOWN_ALARM ==0)
+//														 addAlarm(BATTDOWN_ALARM,0,NO);
+//														 gpAlarmbit->bit_BATTDOWN_ALARM=1; 
+//												 
 												
 											}
 											else
@@ -1117,7 +1118,7 @@ void OnTickAlarm(void)
 				else
 					  outAlarm[1]=0;
 				
-			if(((moduleBreakFlag&romveModuleMasklist)|(moduleCommBreakFlag&romveModuleMasklist))!=0)//模块告警
+							if(((moduleBreakFlag&romveModuleMasklist)|(moduleCommBreakFlag&romveModuleMasklist))!=0)//模块告警
 					{
 						outAlarm[2]=1;
 					}
@@ -1125,6 +1126,32 @@ void OnTickAlarm(void)
 					{
 							outAlarm[2]=0;
 					}
+				
+		 	//模块告警：按模块类型拆分为整流/光伏两路DO
+//					{
+//						u32 moduleFaultMask=((moduleBreakFlag|moduleCommBreakFlag)&romveModuleMasklist);
+//						u32 acdcMask=0,dcdcMask=0;
+//						u8 * moduleType=(u8 *)pModuledata->GetDataAddr(MODULETYPE);
+//						
+//						for(u8 i=0;i<ModuleOnlineMessage[2];i++)
+//						{
+//							if((moduleType[i]==ACDC)||(moduleType[i]==ACDC_OFF))
+//								acdcMask|=((u32)1<<i);			//整流模块位
+//							else if((moduleType[i]==DCDC)||(moduleType[i]==DCDC_OFF))
+//								dcdcMask|=((u32)1<<i);			//光伏模块位
+//						}
+//						
+//						if((moduleFaultMask&acdcMask)!=0)		//整流模块告警
+//							outAlarm[2]=1;
+//						else
+//							outAlarm[2]=0;
+//						
+//						if((moduleFaultMask&dcdcMask)!=0)		//光伏模块告警
+//							outAlarm[18]=1;
+//						else
+//							outAlarm[18]=0;
+//					}
+
 					
 				 if((gWarnbit&0xE0000000)!=0)//熔丝告警
 		        outAlarm[3]=1;
@@ -1284,12 +1311,16 @@ void OnTickAlarm(void)
 
 void BeeAndLed(void)
 {
+		 static u8 prBattWarnFlag=0;      //  上一次的电池告警汇总标志
+		 static u8 prInvWarnFlag=0;        // 
 		 if((gWarnbit!=*((u32 *)&pwarnRecored[0]))||((moduleBreakFlag&romveModuleMasklist)!=*((u32 *)&pwarnRecored[4]))||
 							        ((moduleCommBreakFlag&romveModuleMasklist)!=*((u32 *)&pwarnRecored[8]))||
 						                                       (gDiInPutFlag!=*((u16 *)&pwarnRecored[12]))||
 						                                        (ACstopflag!=pwarnRecored[14])||
 						                                        (locdDownFlag!=pwarnRecored[15])||
-						                                        (battbreak!=pwarnRecored[16]))		 
+						                                        (battbreak!=pwarnRecored[16])||
+																										(gBattWarnFlag!=prBattWarnFlag)||  
+		                                                (gInvWarnFlag!=prInvWarnFlag))   
 							  {
 
 									     
@@ -1301,7 +1332,9 @@ void BeeAndLed(void)
 						                                       (gDiInPutFlag!=0)||
 						                                        (ACstopflag!=0)||
 						                                        (locdDownFlag!=0)||
-						                                        (battbreak!=0))		 
+						                                        (battbreak!=0)	||	 
+																								   	(gBattWarnFlag!=0)||
+																										(gInvWarnFlag!=0))     
 									
 									 {
 										  ctrl_bee=3;
@@ -1322,7 +1355,8 @@ void BeeAndLed(void)
                     pwarnRecored[14]=ACstopflag;
 									  pwarnRecored[15]=locdDownFlag;
 									  pwarnRecored[16]=battbreak;
-
+										prBattWarnFlag=gBattWarnFlag;   
+									  prInvWarnFlag=gInvWarnFlag;
 
 									 
 									

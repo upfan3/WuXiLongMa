@@ -104,6 +104,7 @@ void  SetDCDMenu(Screen * pCurrentScreen)//直流屏更新
 				   pdisDisPlayData[2]=gPeakShaveOnoff;//削峰
 				   pdisDisPlayData[3]=glimitflag;
 				   pdisDisPlayData[4]=gsleepSucceedFlag;//休眠
+						*((u16 *)&pdisDisPlayData[6])=inv.Iac_out;
 						
 							float *paraf=(float *)&pdisDisPlayData[5];
 						   paraf[1]	=(float)(*(u16*)&gpSysData[USER_CURR])/10;
@@ -1753,7 +1754,7 @@ void SetBattParaSetMenu(Screen *pCurrentScreen)//电池参数设置
 		
 		else if((pCurrentScreen->m_pItem[pCurrentScreen->m_head+pCurrentScreen->m_coursItem]).st_pParalist==(u8*)&Rec_Vol)//整流浮充电压
 		{
-			             CheckParaBoundaryU16(&para16[7],47000 ,56000);//
+			             CheckParaBoundaryU16(&para16[7],40000 ,58500);//
 			      if(genterflag==1)
 						{
 														  // 让已有设定不超过新的整流电压
@@ -2560,14 +2561,9 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				u16 vol = *((u16 *)&pdisDisPlayData[0]);
-			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
-			{
-				if(batt[i-1].Nexttime == 0) continue;         // 先判掉线
-				if(BmsWriteMultiRegAck(i, 0x0045, 1, &vol) == BMS_WR_OK)
-					batt[i-1].Batt_UV_protuct = vol;          // 写成功才更新缓存
-			}
-
+				batt[battID[0]-1].Batt_UV_protuct=*((u16 *)&pdisDisPlayData[0]);
+				
+			  BmsWriteMultiReg(battID[0], 0x0045, 1, &batt[battID[0]-1].Batt_UV_protuct);  
 		 }
 		 
 	 }
@@ -2576,13 +2572,8 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				u16 vol = *((u16 *)&pdisDisPlayData[2]);
-			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
-			{
-				if(batt[i-1].Nexttime == 0) continue;
-				if(BmsWriteMultiRegAck(i, 0x0046, 1, &vol) == BMS_WR_OK)   // ← 0x0046
-					batt[i-1].Batt_UV_recover = vol;
-			}
+				batt[battID[0]-1].Batt_UV_recover=*((u16 *)&pdisDisPlayData[2]);
+				BmsWriteMultiReg(battID[0],0x0046,1,&batt[battID[0]-1].Batt_UV_recover);
 		 }
 		 
 	 }
@@ -2591,14 +2582,9 @@ void SetBattData(Screen *pCurrentScreen)
 		 if(genterflag==1)
 		 {
 				genterflag=0;
-				u16 vol = *((u16 *)&pdisDisPlayData[4]);   // 屏上 ×100 量纲
-				u16 val = vol / 100;                        // BMS 侧 UINT8 0~100
-			for(u8 i=1; i<=LI_BATTERY_NUM; i++)
-			{
-				if(batt[i-1].Nexttime == 0) continue;
-				if(BmsWriteMultiRegAck(i, 0x0070, 1, &val) == BMS_WR_OK)
-					batt[i-1].B_SOC_Set = vol;
-			}
+				batt[battID[0]-1].B_SOC_Set=*((u16 *)&pdisDisPlayData[4]);
+				u16 val = batt[battID[0]-1].B_SOC_Set / 100;
+				BmsWriteMultiReg(battID[0],0x0070,1,&val);   // ×100量纲 → BMS UINT8 0~100
 		 }
 		 
 	 }

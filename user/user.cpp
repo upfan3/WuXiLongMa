@@ -11,6 +11,9 @@
 #define INVERT_ADDR 0x1B   //逆变器地址
 u16 invModbusData[60];     //逆变器Modbus传输数据
 u16 invDiData[10];   	     // 逆变器DI状态
+u8 gInvWarnFlag = 0;    // 逆变器告警汇总: 任一逆变器告警=1, 全部恢复=0
+
+
 extern u16 FONT_LEN;//读取汉字长度
 
 extern u32 ASC2_1206;//ASCII字模起始位置 固定为偏地址后8个字节
@@ -736,6 +739,10 @@ void SetInvWarning(void)
             }
         }
     }
+		    // 汇总: 任一逆变器告警生效中
+    gInvWarnFlag = (prInvWarning != 0) ? 1 : 0;
+
+		
 }
 
 

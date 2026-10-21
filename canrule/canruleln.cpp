@@ -69,7 +69,7 @@ CanRuleLn::CanRuleLn()
 	  m_cmdlist[4]= CMD_GET_AC_C;
 	  m_cmdlist[5]= CMD_GET_AC_F;
 	  m_cmdlist[6]= CMD_SET_OUT_VOLTAGE;
-	  m_cmdlist[7]= CMD_GET_PS;
+	  m_cmdlist[7]= CMD_SET_CURRENT_LIMIT;
 	  m_cmdlist[8]= CMD_GET_PS;
 	  m_cmdlist[9]= CMD_GET_AC_F;
 		m_cmdlist[10]= CMD_GET_TMP;
@@ -88,7 +88,7 @@ CanRuleLn::CanRuleLn()
 	 m_vfloat=53500;//浮充电压
 	 m_vequal=54500;//均充电压
      m_vtest=47500;//测试电压
-	 m_Ilimit=55000;//整流模块限流电流
+	 m_Ilimit=75000;//整流模块限流电流
 	 m_OCIlimit=55000;//光伏模块限流电流
    m_prol=2;
 	 m_cmd=0;
@@ -1101,7 +1101,7 @@ bool  CanRuleLn::PollingModuleCmd(PCanBuf pCanbuf)
 									plndat->st_mType=SET_DATA;
 								 if(prol==ACDC)
 								 {
-//								    plndat->st_cmdData=bswap_32(m_Ilimit);	
+								    plndat->st_cmdData=bswap_32(m_Ilimit);	
 									 
 								 }
 								 else if(prol==DCDC)

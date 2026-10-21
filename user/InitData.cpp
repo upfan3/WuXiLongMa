@@ -173,7 +173,7 @@ u8 gsleepSucceedFlag=0;
 u8 genableTimeFlag=0;
 u8 sleepWait=0;
 u8 gSPD=0xFF; //0无防雷告警，0x20有防雷告警，0xFF交流配电不在线，防雷标习无效
-u16 gMaxModuleCurr=550;
+u16 gMaxModuleCurr=750;
 
 u8 gmoduleInputLowV;
 u32  gWarnbit=0;

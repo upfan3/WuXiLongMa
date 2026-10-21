@@ -236,7 +236,7 @@ void *AlarmStatuslist[]={ALarmnbList,ALarmStatusFlag2};
 const u8 *outPutAlarmlist[]={(const u8 *)"无",(const u8 *)"输入故障告警",(const u8 *)"直流电压告警",(const u8 *)"模块故障告警",(const u8 *)"熔丝告警",(const u8 *)"环境告警",(const u8 *)"公共告警",
                              (const u8 *)"温度高告警",(const u8 *)"锂电池故障告警",(const u8 *)"启动加热",(const u8 *)"启动发电机",(const u8 *)"负载下电",(const u8 *)"电池下电",(const u8 *)"停电",
 														 (const u8 *)"输出低压告警",(const u8 *)"门禁告警",(const u8 *)"烟雾告警",(const u8 *)"水浸告警",(const u8 *)"防雷器告警",NULL,
-														 (const u8 *)" ",(const u8 *)"InputFault",(const u8 *)"OutputVolt",(const u8 *)"ModuleFault",(const u8 *)"Fuse alarm",(const u8 *)"Environment",(const u8 *)"Public",
+														 (const u8 *)" ",(const u8 *)"InputFault",(const u8 *)"OutputVolt",(const u8 *)"Module Fault",(const u8 *)"Fuse alarm",(const u8 *)"Environment",(const u8 *)"Public",
                              (const u8 *)"OverTemp",(const u8 *)"BattFault",(const u8 *)"StartHeating",(const u8 *)"StartEngine",(const u8 *)"LLVD",(const u8 *)"BLVD",(const u8 *)"AC_Stop",
                              (const u8 *)"LowOutVolit", (const u8 *)"Door",(const u8 *)"Smog",(const u8 *)"Water",(const u8 *)"SPD",NULL};
 
@@ -579,15 +579,17 @@ u8 setMenu(Item **ppItem)
 				   pdisDisPlayData[2]=gPeakShaveOnoff;//削峰
 				   pdisDisPlayData[3]=glimitflag;
 				   pdisDisPlayData[4]=gsleepSucceedFlag;//休眠
+						
 				  *((u16*)&pdisDisPlayData[13])=0;
 				 pDCDMenu=pdisPlayItem;
 			 if(pDCDMenu!=NULL)
 			 {
 		
 				  SetScreenItem(pDCDMenu,(u8 *)"%l  %l %l %l %l", NULL,     Worklis, pdisDisPlayData,NONE_DO); 
-					SetScreenItem(NULL,   (u8 *)"直流电压    %F.2V",  (u8 *)"DCVolit    %F.2V",   &gpSysData[DCVOLTAGE], 0,SCREEN_TWO_BYTE);
-					SetScreenItem(NULL,   (u8 *)"总电流      %F.1A",  (u8 *)"TotalCurr   %F.1A",    &gpSysData[LOADCURR],  0,SCREEN_TWO_BYTE);
-					SetScreenItem(NULL,   (u8 *)"负载电流    %F.1A",  (u8 *)"LoadCurr   %F.1A",    &gpSysData[USER_CURR], 0,SCREEN_TWO_BYTE);
+					SetScreenItem(NULL,   (u8 *)"直流电压    %F.2V",  (u8 *)"DCVolt    %F.2V",   &gpSysData[DCVOLTAGE], 0,SCREEN_TWO_BYTE);
+					SetScreenItem(NULL,   (u8 *)"模块输出电流  %F.1A",  (u8 *)"ModuleCurr  %F.1A",    &gpSysData[LOADCURR],  0,SCREEN_TWO_BYTE);
+          SetScreenItem(NULL,   (u8 *)"逆变器交流电流 %F.1A",  (u8 *)"InvACCurr  %F.1A",    (u8*)&pdisDisPlayData[6], 0,SCREEN_TWO_BYTE);
+				 //					SetScreenItem(NULL,   (u8 *)"负载电流    %F.1A",  (u8 *)"LoadCurr   %F.1A",    &gpSysData[USER_CURR], 0,SCREEN_TWO_BYTE);
 					SetScreenItem(NULL,   (u8 *)"电池总电流    %F.1A" ,  (u8 *)"BattCurr   %F.1A" ,   &gpSysData[TOTAL_BATTI],0,SCREEN_TWO_BYTE);//BATT_SOC
 //			if(battGroud==1)
 //			{	
@@ -833,7 +835,7 @@ u8 setMenu(Item **ppItem)
 					SetScreenItem(pBattParaSetMenu,(u8 *)"手动工作模式 %l ",(u8 *)"Manual %l ",ChangeModList,&para8[0],MODIFI_PARA);//
 					SetScreenItem(NULL,           (u8 *)"浮充电压      %F.2V ",(u8 *)"Float volt   %F.2V ",& para16[0],(u8*)&gSetfloatV,MODIFI_PARA|SCREEN_TWO_BYTE);//
 					SetScreenItem(NULL,           (u8 *)"均充电压      %F.2V ",(u8 *)"Equal volt   %F.2V ",& para16[1],(u8*)&gSetequalV,MODIFI_PARA|SCREEN_TWO_BYTE);//
-					SetScreenItem(NULL,           (u8 *)"整流上限电压 %G.3V",(u8 *)"Max REC diff %G.3V ",& para16[7],(u8*)&Rec_Vol,MODIFI_PARA|SCREEN_TWO_BYTE);//	
+					SetScreenItem(NULL,           (u8 *)"整流上限电压 %G.3V",(u8 *)"Max REC volt %G.3V ",& para16[7],(u8*)&Rec_Vol,MODIFI_PARA|SCREEN_TWO_BYTE);//	
 					SetScreenItem(NULL,           (u8 *)"光伏压差   %F.3V",(u8 *)"PV vol diff %F.3V ",& para16[13],(u8*)&gOcrdiffV,MODIFI_PARA|SCREEN_TWO_BYTE);//
 					SetScreenItem(NULL,           (u8 *)"温度补偿使能  %l"    ,(u8 *)"TempCompEn  	 %l",OnOffLis,  &para8[1],MODIFI_PARA|SCREEN_TWO_BYTE);
          	SetScreenItem(NULL,           (u8 *)"温补系数      %dmV/℃",(u8 *)"Temp ratio   %dmV/℃",& para16[2],(u8*)&gtmpFactor16,MODIFI_PARA|SCREEN_TWO_BYTE);

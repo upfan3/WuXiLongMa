@@ -575,24 +575,24 @@ void Monitor::LimitI(void *prule)
 	u8 mscrCount = 0;			   // 光伏模块数量
 	u8 phaddrcount[3] = {0, 0, 0}; // 记录各相位模块的数目
 
-//	if (setPowerLimitFlag == 1) // 设置单相限流
-//	{
-//		if (limitIaddr[limitcount] != -1)
-//		{
-//			u16 *vp16data = (u16 *)pModuledata->GetDataAddr(LIMITCURRENT);
-//			((CanRuleLn *)prule)->m_setData = vp16data[limitIaddr[limitcount]];
-//			((CanRuleLn *)prule)->m_setAddr = limitIaddr[limitcount] + 1;
-//			((CanRuleLn *)prule)->m_isCmd = 1;
-//			((CanRuleLn *)prule)->m_setCmd = SET_CURRENT_LIMIT;
-//			limitcount++;
-//			return; // 设置某一个模块的限流值后，立即返回，准备设置下一个，直流设置完毕
-//		}
-//		else
-//		{
-//			setPowerLimitFlag = 0;
-//			limitcount = 0;
-//		}
-//	}
+	if (setPowerLimitFlag == 1) // 设置单相限流
+	{
+		if (limitIaddr[limitcount] != -1)
+		{
+			u16 *vp16data = (u16 *)pModuledata->GetDataAddr(LIMITCURRENT);
+			((CanRuleLn *)prule)->m_setData = vp16data[limitIaddr[limitcount]];
+			((CanRuleLn *)prule)->m_setAddr = limitIaddr[limitcount] + 1;
+			((CanRuleLn *)prule)->m_isCmd = 1;
+			((CanRuleLn *)prule)->m_setCmd = SET_CURRENT_LIMIT;
+			limitcount++;
+			return; // 设置某一个模块的限流值后，立即返回，准备设置下一个，直流设置完毕
+		}
+		else
+		{
+			setPowerLimitFlag = 0;
+			limitcount = 0;
+		}
+	}
 
 	// if(gMaxModuleCurr<180||gMaxModuleCurr>1100)gMaxModuleCurr=550;//若模块最大输出设置少30A或大于100A 最模块最大输出为75A
 

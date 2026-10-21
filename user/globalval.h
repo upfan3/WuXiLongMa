@@ -107,7 +107,7 @@
 #define ALARM_RECORD_LEN 2000
 #define ENERGY_DATE_RECORD_LEN 48
 #define DIS_BATT_RECORD_LEN 10
-#define PARA_FLAG 0x4646	
+#define PARA_FLAG 0x4747	
 #define TURN_TIME 3600
 
 #define SOI        0x7E
@@ -162,7 +162,7 @@
 
 // ===================== Modbus RTU 独立寄存器缓存 =====================
 
-#define MB_BATT_BASE    0x00C8   // 电池寄存器数
+#define MB_BATT_BASE    0x00C8   // 电池寄存器数 200
 
 //逆变器
 #define MB_INV_AI_START      0x0294
@@ -1145,6 +1145,9 @@ extern u16 pvSocBattSet;
 
 extern u32 ACsnbuf[30];	//整流模块序列号
 extern u32 DCsnbuf[30];	//光伏模块序列号
+extern u8 gBattWarnFlag;
+extern u8 gInvWarnFlag;
+
 
 
 #endif
