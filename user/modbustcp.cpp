@@ -637,7 +637,7 @@ int get_nth_min_original_idx(u32 *raw_arr, int raw_len, int n)
 											*((u16 *)&pdat[START_REG]) = LittleToBig(getDataStarReg);
 											psend = SetModbusData(tmp16, pdat, plen, 30);
 										}
-										else if((getDataStarReg>=280)&&(getDataStarReg<300))//整流模块输出电流 30个寄存器
+										else if((getDataStarReg>=280)&&(getDataStarReg<310))//整流模块输出电流 30个寄存器
 										{
 												static u16 rvIout[30];  // 整流模块输出电流(按整流序号排列)
 												u8  cnt = 0;

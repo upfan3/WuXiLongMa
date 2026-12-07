@@ -224,7 +224,7 @@ void InitData()
 	  
    	pdisPlayItem=(Item *)pvPortMalloc(sizeof(Item)*(32));
 	  pdisDisPlayData=(u8 *)pvPortMalloc(sizeof(u8)*(32));
-	  gpSysData=(u8 *)pvPortMalloc(sizeof(u8)*(48));
+	  gpSysData=(u8 *)pvPortMalloc(sizeof(u8)*(58));
 	  pgACmointor=(ACdistribution *)pvPortMalloc(sizeof(ACdistribution));
 
 

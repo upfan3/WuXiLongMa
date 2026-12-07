@@ -714,6 +714,11 @@
           <GroupName>Task</GroupName>
           <Files>
             <File>
+              <FileName>ScreenTask.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>.\task\ScreenTask.cpp</FilePath>
+            </File>
+            <File>
               <FileName>NetTask.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>.\task\NetTask.cpp</FilePath>
@@ -722,11 +727,6 @@
               <FileName>CanTask.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>.\task\CanTask.cpp</FilePath>
-            </File>
-            <File>
-              <FileName>ScreenTask.cpp</FileName>
-              <FileType>8</FileType>
-              <FilePath>.\task\ScreenTask.cpp</FilePath>
             </File>
             <File>
               <FileName>PortTask.cpp</FileName>

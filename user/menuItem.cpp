@@ -126,7 +126,7 @@ const u8 * ALarmList[]={(const u8 *)"ÎÞ",(const u8 *)"Êä³öµçÑ¹",(const u8 *)"µç³
 										 ,(const u8 *)"INV",(const u8 *)"A/C"
 										 ,(const u8 *)"ACInput",(const u8 *)"Fire Start"
 										 ,(const u8 *)"SPD SW"
-										 ,(const u8 *)"Batt Fuse",(const u8 *)"LoadFuse(1)",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
+										 ,(const u8 *)"Batt Fuse",(const u8 *)"BattSwitch",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
                      ,NULL};
 
 const u8 * ALarmnbList[]={(const u8 *)" ",(const u8 *)"1",(const u8 *)"2",(const u8 *)"3",(const u8 *)"4",										 
@@ -223,7 +223,7 @@ const u8 * ALarmList2[]={
 										 ,(const u8 *)"FAN",(const u8 *)"A/C"
 										 ,(const u8 *)"ACInput",(const u8 *)"Fire Start"
 										 ,(const u8 *)"SPD SW"
-										 ,(const u8 *)"Batt Fuse",(const u8 *)"LoadFuse(1)",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
+										 ,(const u8 *)"Batt Fuse",(const u8 *)"BattSwitch",(const u8 *)"LoadFuse(2)",(const u8 *)" "//,(const u8 *)"½»Á÷Êä³ö"
                      ,NULL};
 
 
@@ -704,7 +704,7 @@ u8 setMenu(Item **ppItem)
 				{
 						SetScreenItem(pBATTERYData,(u8 *)"µ±Ç°µç³Ø        %O/$O", (u8 *)"BattID  %O/$O", &battID, NULL, MODIFI_PARA);
 //						SetScreenItem(NULL,(u8 *)"×ÜÏßµçÑ¹    %F.2V",      (u8 *)"Bus Volt  %F.2V",      &pdisDisPlayData[0],  NULL, SCREEN_TWO_BYTE);
-						SetScreenItem(NULL,(u8 *)"ÔÚÏßÊ±¼ä    %d",      (u8 *)"Batt Volt %F.2V",      &pdisDisPlayData[22],  NULL, SCREEN_TWO_BYTE);
+						SetScreenItem(NULL,(u8 *)"ÔÚÏßÊ±¼ä    %d",      (u8 *)"OnlineTime  %d",      &pdisDisPlayData[22],  NULL, SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,(u8 *)"µç³ØµçÑ¹    %F.2V",      (u8 *)"Batt Volt %F.2V",      &pdisDisPlayData[2],  NULL, SCREEN_TWO_BYTE);
 						SetScreenItem(NULL,(u8 *)"µç³ØµçÁ÷    %F.2A",      (u8 *)"Batt Curr %F.2A",      &pdisDisPlayData[4],  NULL, SCREEN_TWO_BYTE);
 //						SetScreenItem(NULL,(u8 *)"Ibat        %F.2A",      (u8 *)"Ibat      %F.2A",      &pdisDisPlayData[32], NULL, SCREEN_TWO_BYTE);

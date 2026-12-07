@@ -9,37 +9,37 @@
 #define BATTCOMM_VER 0x20
 #define BATT_MAX_NUM LI_BATTERY_NUM
 #define BATTERY_START_ADDR 1
-#define SINGLE_HEX_FRAME_LENGTH 400   //åŸæ¥64
+#define SINGLE_HEX_FRAME_LENGTH 400   //Ô­À´64
 
 
 
 //u8 battMap[LI_BATTERY_NUM];
 u8 onlineNum=4,checkflag=1,pronlineNum=4;
-u8 battID[2]={1,onlineNum};//ç”µæ± æ¨¡å—æ•°åˆ—è¡¨   0:ç¬¬nä¸ªç”µæ±    1:æ€»é”‚ç”µæ¨¡å—æ•°
+u8 battID[2]={1,onlineNum};//µç³ØÄ£¿éÊıÁĞ±í   0:µÚn¸öµç³Ø   1:×Üï®µçÄ£¿éÊı
 u8 recvBattCount[2]={0,0};
 
 
 u32 totalBattdisCap = 0;
 u32 prtotalBattdisCap = 0;
 s16 totalBattI = 0;  //0.1A
-s16 gTestBattI = 0;  //ã€è°ƒè¯•ã€‘å‡ç”µæ± ç”µæµ(0.1A)=10.5Aï¼Œé0æ—¶æ›¿ä»£å®é™…æ€»ç”µæµï¼Œ0=å…³é—­
-                       //  å–å€¼ 105 çš„åŸå› : m_starEualI=100(10.0A) è¦å¤§äºå®ƒæ‰è½¬å‡å……;
-                       //  ä¸ gSetLimitI=100 åå·®ä»… 5 < æ­»åŒº 8, ä¸ä¼šå¹²æ‰°è°ƒå‹ã€‚
-                       //  â˜… æµ‹è¯•å®Œæˆåè¯·æ”¹å› 0 â˜…
+s16 gTestBattI = 0;  //¡¾µ÷ÊÔ¡¿¼Ùµç³ØµçÁ÷(0.1A)=10.5A£¬·Ç0Ê±Ìæ´úÊµ¼Ê×ÜµçÁ÷£¬0=¹Ø±Õ
+                       //  È¡Öµ 105 µÄÔ­Òò: m_starEualI=100(10.0A) Òª´óÓÚËü²Å×ª¾ù³ä;
+                       //  Óë gSetLimitI=100 Æ«²î½ö 5 < ËÀÇø 8, ²»»á¸ÉÈÅµ÷Ñ¹¡£
+                       //  ¡ï ²âÊÔÍê³ÉºóÇë¸Ä»Ø 0 ¡ï
 u32 totalSOC = 10000;
 u32 totalSOH = 0;
-u8 gBattWarnFlag = 0;   // é”‚ç”µ(BMS)å‘Šè­¦æ±‡æ€»: ä»»ä¸€èŠ‚ç”µæ± æœ‰å‘Šè­¦=1, å…¨éƒ¨æ¢å¤=0
+u8 gBattWarnFlag = 0;   // ï®µç(BMS)¸æ¾¯»ã×Ü: ÈÎÒ»½Úµç³ØÓĞ¸æ¾¯=1, È«²¿»Ö¸´=0
 
 
 
-static u8 battIRecv[LI_BATTERY_NUM] = {0};   // å„ç”µæ± ç”µæµæ•°æ®æ˜¯å¦å·²æ”¶åˆ°
-static s32 gBattCurSum = 0;                  // æœ¬è½®(cmd0)é€èŠ‚ç´¯åŠ çš„ç”µæµå’Œ(0.1A)
-volatile u8 battTxBusy = 0;   // BMSä¸²å£å‘é€å¿™æ ‡å¿—ï¼šé˜²æ­¢Uart_Taskè½®è¯¢æˆªæ–­å†™å¸§
+static u8 battIRecv[LI_BATTERY_NUM] = {0};   // ¸÷µç³ØµçÁ÷Êı¾İÊÇ·ñÒÑÊÕµ½
+static s32 gBattCurSum = 0;                  // ±¾ÂÖ(cmd0)Öğ½ÚÀÛ¼ÓµÄµçÁ÷ºÍ(0.1A)
+volatile u8 battTxBusy = 0;   // BMS´®¿Ú·¢ËÍÃ¦±êÖ¾£º·ÀÖ¹Uart_TaskÂÖÑ¯½Ø¶ÏĞ´Ö¡
 
-// ===== å¹³å°å†™BMSç»“æœçŠ¶æ€(E) =====
-volatile u8 gBmsWrBusy  = 0;  // 1=å¹³å°å†™è½¬å‘è¿›è¡Œä¸­(Batt_Taskæš‚åœæ¶ˆè´¹BMSåº”ç­”)
-volatile u8 gBmsWrResult = 0; // æœ€è¿‘ä¸€æ¬¡å¹³å°å†™ç»“æœ: 0=æˆåŠŸ 1=å‚æ•°/é”é”™ 2=BMSå¼‚å¸¸ 3=è¶…æ—¶
-volatile u8 gBmsWrErrCode= 0; // BMSè¿”å›çš„å¼‚å¸¸ç (0x90å¸§å†…çš„code)
+// ===== Æ½Ì¨Ğ´BMS½á¹û×´Ì¬(E) =====
+volatile u8 gBmsWrBusy  = 0;  // 1=Æ½Ì¨Ğ´×ª·¢½øĞĞÖĞ(Batt_TaskÔİÍ£Ïû·ÑBMSÓ¦´ğ)
+volatile u8 gBmsWrResult = 0; // ×î½üÒ»´ÎÆ½Ì¨Ğ´½á¹û: 0=³É¹¦ 1=²ÎÊı/Ëø´í 2=BMSÒì³£ 3=³¬Ê±
+volatile u8 gBmsWrErrCode= 0; // BMS·µ»ØµÄÒì³£Âë(0x90Ö¡ÄÚµÄcode)
 
 BattCapacity gbattCap;
 BattCapacity *pbattCap=&gbattCap;
@@ -50,10 +50,10 @@ BattCapacity::BattCapacity()
 }
 
 /**************************************************************************************
-	1.å‡½æ•°ï¼šInit
-	2.åŠŸèƒ½ï¼šåˆå§‹åŒ–æˆå‘˜å˜å‘˜
-	3.å˜é‡è¯´æ˜ï¼š
-	4.è¿”å›å€¼ï¼šä»£è¡¨å½“å‰çŠ¶æ€+å¼‚å¸¸
+	1.º¯Êı£ºInit
+	2.¹¦ÄÜ£º³õÊ¼»¯³ÉÔ±±äÔ±
+	3.±äÁ¿ËµÃ÷£º
+	4.·µ»ØÖµ£º´ú±íµ±Ç°×´Ì¬+Òì³£
 ****************************************************************************************/
 
 
@@ -61,12 +61,12 @@ void BattCapacity::Init()
 {
 
 
-SOC = 10000;					//ç”µæ± å‰©ä½™å®¹é‡ 0.01%
+SOC = 10000;					//µç³ØÊ£ÓàÈİÁ¿ 0.01%
 LastChargeState = 0;
 reSetCap=0;
 TotalDisChagerTime=0;	
 LastDisChagerTime=0;
-BattCurrentLast = 0;	//ä¸Šä¸€è½®å®¹é‡è®¡ç®—æ—¶çš„ç”µæ± ç”µæµ 0.1A
+BattCurrentLast = 0;	//ÉÏÒ»ÂÖÈİÁ¿¼ÆËãÊ±µÄµç³ØµçÁ÷ 0.1A
 	
 u16 tmpCap,tmpCap2;	
 	tmpCap=bkp_data_read(BKP_DATA_0 );
@@ -75,19 +75,19 @@ u16 tmpCap,tmpCap2;
 	
 	if((tmpCap == tmpCap2)&&(tmpCap<=10000))
   {
-		 Capacity =(int64_t)gSetBattC*3600; //æ³¨ä¸ºè®¡ç®—ç™¾åˆ†æ¯”æ–¹ä¾¿å°‘ä¹˜
+		 Capacity =(int64_t)gSetBattC*3600; //×¢Îª¼ÆËã°Ù·Ö±È·½±ãÉÙ³Ë
 		 CapacityNow =(int64_t)tmpCap*Capacity;
 	}
 	else
 	{//Capacity =(int64_t)gSetBattC *10*3600*1000 ;//gSetBattC Ah= gSetBattC *10(0.1Ah) = gSetBattC * 10 *3600 (0.1As) = gSetBattC * 10 *3600 *1000 (0.1Ams)
-      Capacity =(int64_t)gSetBattC*3600; //æ³¨ä¸ºè®¡ç®—ç™¾åˆ†æ¯”æ–¹ä¾¿å°‘ä¹˜10000
-		  CapacityNow = Capacity*10000;		//ç®—æ³•å±æ€§ï¼šå½“å‰ä¿æœ‰ç”µé‡ (0.1Ams) 
+      Capacity =(int64_t)gSetBattC*3600; //×¢Îª¼ÆËã°Ù·Ö±È·½±ãÉÙ³Ë10000
+		  CapacityNow = Capacity*10000;		//Ëã·¨ÊôĞÔ£ºµ±Ç°±£ÓĞµçÁ¿ (0.1Ams) 
 	}
 	
 
 
-TimeStamp1 = 0;	//æ—¶é—´å±æ€§ï¼šæ—¶é—´æˆ³ï¼Œå•ä½ï¼šms
-IntervalTime = 0;	//æ—¶é—´å±æ€§ï¼šè®°å½•ä¸»æ§å‡½æ•°è¢«è°ƒç”¨æ—¶é—´é—´éš”ï¼Œå•ä½ï¼šms
+TimeStamp1 = 0;	//Ê±¼äÊôĞÔ£ºÊ±¼ä´Á£¬µ¥Î»£ºms
+IntervalTime = 0;	//Ê±¼äÊôĞÔ£º¼ÇÂ¼Ö÷¿Øº¯Êı±»µ÷ÓÃÊ±¼ä¼ä¸ô£¬µ¥Î»£ºms
 }
 
 
@@ -98,16 +98,16 @@ BattCapacity::~BattCapacity()
 void BattCapacity::SaveSOC(u16 tmpSOC)
 {
 
-	bkp_data_write(BKP_DATA_0,tmpSOC);//åœ¨å¤‡ä»½å¯„å­˜ï¼Œè®¾ç½®æ ‡å¿—ä½
-	bkp_data_write(BKP_DATA_1,~tmpSOC);//åœ¨å¤‡ä»½å¯„å­˜å™¨ï¼Œä¿å­˜æ€»åŒ…æ•°  
+	bkp_data_write(BKP_DATA_0,tmpSOC);//ÔÚ±¸·İ¼Ä´æ£¬ÉèÖÃ±êÖ¾Î»
+	bkp_data_write(BKP_DATA_1,~tmpSOC);//ÔÚ±¸·İ¼Ä´æÆ÷£¬±£´æ×Ü°üÊı  
 	
 }
 
 /**************************************************************************************
-	1.å‡½æ•°ï¼šControl
-	2.åŠŸèƒ½ï¼šä¸»æ§åˆ¶å‡½æ•°ï¼Œä¾›ç³»ç»Ÿå®šæ—¶/ä¸å®šæ—¶è®¿é—®
-	3.å˜é‡è¯´æ˜ï¼š
-	4.è¿”å›å€¼ï¼šä»£è¡¨å½“å‰çŠ¶æ€+å¼‚å¸¸
+	1.º¯Êı£ºControl
+	2.¹¦ÄÜ£ºÖ÷¿ØÖÆº¯Êı£¬¹©ÏµÍ³¶¨Ê±/²»¶¨Ê±·ÃÎÊ
+	3.±äÁ¿ËµÃ÷£º
+	4.·µ»ØÖµ£º´ú±íµ±Ç°×´Ì¬+Òì³£
 ****************************************************************************************/
 char BattCapacity::Update(u16 DCVolt, s16 BatCurr, u32 TimeStamp)
 {
@@ -117,16 +117,16 @@ char BattCapacity::Update(u16 DCVolt, s16 BatCurr, u32 TimeStamp)
 	{  
 		  reSetCap=0;
 		 //Capacity =(int64_t)gSetBattC *10*3600*1000 ;//gSetBattC Ah= gSetBattC *10(0.1Ah) = gSetBattC * 10 *3600 (0.1As) = gSetBattC * 10 *3600 *1000 (0.1Ams)
-		 Capacity =(int64_t)gSetBattC*3600; //æ³¨ä¸ºè®¡ç®—ç™¾åˆ†æ¯”æ–¹ä¾¿å°‘ä¹˜10000
-     CapacityNow = Capacity *10000;		//ç®—æ³•å±æ€§ï¼šå½“å‰ä¿æœ‰ç”µé‡ (0.1Ams)
+		 Capacity =(int64_t)gSetBattC*3600; //×¢Îª¼ÆËã°Ù·Ö±È·½±ãÉÙ³Ë10000
+     CapacityNow = Capacity *10000;		//Ëã·¨ÊôĞÔ£ºµ±Ç°±£ÓĞµçÁ¿ (0.1Ams)
 	}
   	
 	if (TimeStamp >= TimeStamp1)
 	{
-		IntervalTime = TimeStamp - TimeStamp1;	//è¯»å–æ—¶é—´æˆ³
+		IntervalTime = TimeStamp - TimeStamp1;	//¶ÁÈ¡Ê±¼ä´Á
 		TimeStamp1 = TimeStamp;
 	}
-	else//å¤„ç†è®¡æ•°å™¨æº¢å‡º
+	else//´¦Àí¼ÆÊıÆ÷Òç³ö
 	{
 	
 		 IntervalTime = 0xFFFFFFFF- TimeStamp1+TimeStamp+1;
@@ -138,24 +138,24 @@ char BattCapacity::Update(u16 DCVolt, s16 BatCurr, u32 TimeStamp)
 	    if((CapacityNow/10000)>Capacity) CapacityNow=Capacity*10000;
 	    //SaveCapacity();
 			//SOC = CapacityNow/(Capacity/10000);
-       SOC = CapacityNow/Capacity;//Capacityå°‘ä¹˜10000
+       SOC = CapacityNow/Capacity;//CapacityÉÙ³Ë10000
 	     SaveSOC(SOC);
 	  if(BatCurr>0)
-		{CurrChargeState=BATT_IN;}//å……ç”µçŠ¶æ€
+		{CurrChargeState=BATT_IN;}//³äµç×´Ì¬
 	  else
-		{CurrChargeState=BATT_OUT;}//æ”¾ç”µçŠ¶æ€
+		{CurrChargeState=BATT_OUT;}//·Åµç×´Ì¬
 	  
-           if(CurrChargeState==BATT_OUT)//å½“å‰ä¸ºæ”¾ç”µçŠ¶æ€
+           if(CurrChargeState==BATT_OUT)//µ±Ç°Îª·Åµç×´Ì¬
 					 {						
-								LastDisChagerTime+=IntervalTime;//å•ä½ä¸ºmsï¼Œç´¯åŠ å•æ¬¡æ”¾ç”µæ—¶é•¿
+								LastDisChagerTime+=IntervalTime;//µ¥Î»Îªms£¬ÀÛ¼Óµ¥´Î·ÅµçÊ±³¤
 					 }
-					 else if(CurrChargeState==BATT_IN)//å½“å‰ä¸ºå……ç”µçŠ¶æ€
+					 else if(CurrChargeState==BATT_IN)//µ±Ç°Îª³äµç×´Ì¬
 					 {
-						    if(LastChargeState==BATT_OUT)//ä¸Šä¸€ç»Ÿè®¡ä¸ºå……ç”µçŠ¶æ€
+						    if(LastChargeState==BATT_OUT)//ÉÏÒ»Í³¼ÆÎª³äµç×´Ì¬
 								{
-									if(LastDisChagerTime>=300000)//è‹¥ä¸Šæ¬¡æ”¾ç”µæ—¶é•¿å¤§äºç­‰äº5åˆ†é’Ÿ
+									if(LastDisChagerTime>=300000)//ÈôÉÏ´Î·ÅµçÊ±³¤´óÓÚµÈÓÚ5·ÖÖÓ
 									{ 
-									  TotalDisChagerTime+=LastDisChagerTime;//ç´¯åŠ æ€»æ”¾ç”µæ—¶é•¿
+									  TotalDisChagerTime+=LastDisChagerTime;//ÀÛ¼Ó×Ü·ÅµçÊ±³¤
 									}
 									   LastDisChagerTime=0;
 								}
@@ -169,7 +169,7 @@ char BattCapacity::Update(u16 DCVolt, s16 BatCurr, u32 TimeStamp)
 }
 
 
-/*******************æ™®é€šé”‚ç”µ***************************/
+/*******************ÆÕÍ¨ï®µç***************************/
 
 void BattCapacity::ClearTotatleDisChagerTime(void)
 {
@@ -184,17 +184,17 @@ void BattCapacity::ReSetCap(void)
 }
 
 
-//è®¡ç®—ydt1363æ ¡éªŒç 
+//¼ÆËãydt1363Ğ£ÑéÂë
 u16 CalChecksum(u8* asciiData, u16 dataLength) 
 {
     u16 sum = 0;
     
-    // éå†æ¯ä¸ªåå…­è¿›åˆ¶å­—èŠ‚ è·³è¿‡SOI
+    // ±éÀúÃ¿¸öÊ®Áù½øÖÆ×Ö½Ú Ìø¹ıSOI
     for (u16 i = 0; i < dataLength; i++) 
 		{        
-        sum += asciiData[i];	// ASCIIå­—ç¬¦ç´¯åŠ 
+        sum += asciiData[i];	// ASCII×Ö·ûÀÛ¼Ó
     }
-    // å–ååŠ 1
+    // È¡·´¼Ó1
     sum = ~sum + 1;
     
     return sum;
@@ -220,46 +220,46 @@ u8 AsciiToByte(u8 high, u8 low)
     return (AsciiToHex(high) << 4) | AsciiToHex(low);
 }
 
-//å°†ä¸¤å­—èŠ‚æ•°æ®äº¤æ¢é«˜ä½å­—èŠ‚
+//½«Á½×Ö½ÚÊı¾İ½»»»¸ßµÍ×Ö½Ú
 u16 swapTwoBytes(u16 value) 
 {
-    // å°†ä½å­—èŠ‚ç§»åˆ°é«˜å­—èŠ‚ä½ç½®ï¼Œå°†é«˜å­—èŠ‚ç§»åˆ°ä½å­—èŠ‚ä½ç½®
+    // ½«µÍ×Ö½ÚÒÆµ½¸ß×Ö½ÚÎ»ÖÃ£¬½«¸ß×Ö½ÚÒÆµ½µÍ×Ö½ÚÎ»ÖÃ
     return ((value & 0xFF) << 8) | ((value & 0xFF00) >> 8);
 }
 
-//è®¡ç®—ydt1363é•¿åº¦æ ¡éªŒ
+//¼ÆËãydt1363³¤¶ÈĞ£Ñé
 u16 CalLength(u16 lenId)
 {
-    // åˆå§‹åŒ–æ€»å’Œä¸º 0
+    // ³õÊ¼»¯×ÜºÍÎª 0
     u8 sum = 0;
-    // æå– LENID çš„æ¯ 4 ä½å¹¶ç›¸åŠ 
+    // ÌáÈ¡ LENID µÄÃ¿ 4 Î»²¢Ïà¼Ó
     for (u8 i = 0; i < 16; i += 4) {
         sum += (lenId >> i) & 0x0F;
     }
-    // è®¡ç®—æ¨¡ 16 çš„ä½™æ•°
+    // ¼ÆËãÄ£ 16 µÄÓàÊı
     u8 remainder = sum % 16;
-    // å¯¹ä½™æ•°å–ååŠ  1
+    // ¶ÔÓàÊıÈ¡·´¼Ó 1
     u8 result = ~remainder + 1;
-    // ç»„åˆ LCHKSUM å’Œ LENID å¾—åˆ° LENGTH
+    // ×éºÏ LCHKSUM ºÍ LENID µÃµ½ LENGTH
     u16 length = (result << 12) | lenId;
 
     return length;
 }
 
-//HEXæ•°æ®å¸§è½¬ä¸ºASCII
+//HEXÊı¾İÖ¡×ªÎªASCII
 void HexFrameToAscii(u8 *frame, u8 hexValue, u8* startPos) 
 {
     u8 i = 2;
     u8 tmp;
 		u8* output = &frame[*startPos];
     while (i--) {
-        tmp = (hexValue >> (4 * i)) & 0x0F; // æå–é«˜4ä½æˆ–ä½4ä½
+        tmp = (hexValue >> (4 * i)) & 0x0F; // ÌáÈ¡¸ß4Î»»òµÍ4Î»
         if (tmp < 10) {
-            *output = tmp + '0'; // ASCIIç 0-9
+            *output = tmp + '0'; // ASCIIÂë0-9
         } else {
-            *output = tmp + 'A' - 10; // ASCIIç A-F
+            *output = tmp + 'A' - 10; // ASCIIÂëA-F
         }
-        output++; // ç§»åŠ¨æŒ‡é’ˆåˆ°ä¸‹ä¸€ä¸ªä½ç½®
+        output++; // ÒÆ¶¯Ö¸Õëµ½ÏÂÒ»¸öÎ»ÖÃ
     }
 		
 		*startPos += 2;
@@ -314,7 +314,7 @@ void detcetBattData(void)
 void detectBatteryOnline(void)
 {
 	static u8 checkcount=60;
-	u8 cnt = 0;			// æœ¬è½®æ‰«æåˆ°çš„åœ¨çº¿ç”µæ± æ•°(å±€éƒ¨ç´¯åŠ )
+	u8 cnt = 0;			// ±¾ÂÖÉ¨Ãèµ½µÄÔÚÏßµç³ØÊı(¾Ö²¿ÀÛ¼Ó)
 
 	    for(u8 i=0;i<LI_BATTERY_NUM;i++)
 			{
@@ -328,8 +328,8 @@ void detectBatteryOnline(void)
 
 					else if(batt[i].Nexttime == 1)
 					{
-							memset(&batt[i], 0, sizeof(Battery));                                   // æ¸…æœ¬åœ°ç»“æ„
-//							memset(&gModbusReg[i * MB_BATT_BASE], 0, MB_BATT_BASE * sizeof(u16));   // æ¸…è¯¥ç”µæ± å¯„å­˜å™¨åŒº
+							memset(&batt[i], 0, sizeof(Battery));                                   // Çå±¾µØ½á¹¹
+//							memset(&gModbusReg[i * MB_BATT_BASE], 0, MB_BATT_BASE * sizeof(u16));   // Çå¸Ãµç³Ø¼Ä´æÆ÷Çø
 					}
 
 
@@ -340,7 +340,7 @@ void detectBatteryOnline(void)
 					 
 			}
 			
-	onlineCount = cnt;			// å¾ªç¯ç»“æŸç»Ÿä¸€å‘å¸ƒ, é¿å…å…¶ä»–ä»»åŠ¡è¯»åˆ°ä¸­é—´æ€ 0
+	onlineCount = cnt;			// Ñ­»·½áÊøÍ³Ò»·¢²¼, ±ÜÃâÆäËûÈÎÎñ¶Áµ½ÖĞ¼äÌ¬ 0
 	if(onlineCount==0)
 	{
 		synflag=0;
@@ -363,19 +363,19 @@ void detectBatteryOnline(void)
 //			}
 //				
 //				
-//				if((totalBattdisCap>prtotalBattdisCap)&&(prtotalBattdisCap>0)) //è‹¥æœ€æ–°ä¸€æ¬¡æ”¾ç”µç”µé‡å¤§äºå‰ä¸€æ¬¡æ”¾ç”µç”µé‡ï¼Œä¸”å‰ä¸€æ¬¡æ”¾ç”µç”µé‡å¤§äº0
+//				if((totalBattdisCap>prtotalBattdisCap)&&(prtotalBattdisCap>0)) //Èô×îĞÂÒ»´Î·ÅµçµçÁ¿´óÓÚÇ°Ò»´Î·ÅµçµçÁ¿£¬ÇÒÇ°Ò»´Î·ÅµçµçÁ¿´óÓÚ0
 //						{
 //							u8 tmpdiscap=0;
 //							
 //								tmpdiscap = totalBattdisCap - prtotalBattdisCap ;
 //								 
-//								 currdiscap  =currdiscap + tmpdiscap;  //ç´¯è®¡æœ¬æ¬¡æ”¾ç”µç”µé‡
-//								 prtotalBattdisCap =  totalBattdisCap ;//æ›´æ–°ä¸Šä¸€æ¬¡æ”¾ç”µç”µé‡
+//								 currdiscap  =currdiscap + tmpdiscap;  //ÀÛ¼Æ±¾´Î·ÅµçµçÁ¿
+//								 prtotalBattdisCap =  totalBattdisCap ;//¸üĞÂÉÏÒ»´Î·ÅµçµçÁ¿
 //							
 //						}
 //						else
 //						{ 
-//								 prtotalBattdisCap =  totalBattdisCap ;//æ›´æ–°ä¸Šä¸€æ¬¡æ”¾ç”µç”µé‡
+//								 prtotalBattdisCap =  totalBattdisCap ;//¸üĞÂÉÏÒ»´Î·ÅµçµçÁ¿
 //						}
 			
 			
@@ -554,31 +554,31 @@ void calculateTotalData(void)
 
 u8 ydtSendData[30] = {0};
 u16 cycleFrameNumber = 0;
-//æ‰“åŒ…è½®è¯¢æŒ‡ä»¤ infoLength HEXå­—èŠ‚æ•°  info 16è¿›åˆ¶æ•°æ®
+//´ò°üÂÖÑ¯Ö¸Áî infoLength HEX×Ö½ÚÊı  info 16½øÖÆÊı¾İ
 s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info)
 {
 	#define SINGLE_ASCII_FRAME_LENGTH 128
-	// è®¡ç®—å®é™…éœ€è¦çš„å¸§é•¿åº¦
+	// ¼ÆËãÊµ¼ÊĞèÒªµÄÖ¡³¤¶È
     u8 cidCount = ((cid1 == 0) ? 0 : 1) + ((cid2 == 0) ? 0 : 1);
     u16 requiredSize = 1 + 1 + 1 + cidCount + 2 + infoLength + 2 + 1;
     
-		//æœ€å¥½ä¿è¯æ»¡è¶³ä¸€å¸§çš„æœ€å¤§é•¿åº¦
+		//×îºÃ±£Ö¤Âú×ãÒ»Ö¡µÄ×î´ó³¤¶È
     if (requiredSize > SINGLE_ASCII_FRAME_LENGTH)
 		{
-        return -1; // ç¼“å†²åŒºè¿‡å°
+        return -1; // »º³åÇø¹ıĞ¡
     }
 
     u8 pos = 0;
 		
-    // èµ·å§‹å­—èŠ‚SOI
+    // ÆğÊ¼×Ö½ÚSOI
 		ydtSendData[pos++] = BATTCOMM_SOI;
-    // åè®®ç‰ˆæœ¬VER
+    // Ğ­Òé°æ±¾VER
 		HexFrameToAscii(ydtSendData,BATTCOMM_VER,&pos);
 		
-    // ç›®æ ‡åœ°å€ADDR
+    // Ä¿±êµØÖ·ADDR
 		HexFrameToAscii(ydtSendData,addr,&pos);
     
-    // æ·»åŠ æœ‰æ•ˆCID
+    // Ìí¼ÓÓĞĞ§CID
     if (cid1 != 0) 
 			HexFrameToAscii(ydtSendData,cid1,&pos);
 		
@@ -587,7 +587,7 @@ s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info)
 		
 		cycleFrameNumber = cid1 << 8 | cid2;
     
-    // æ•°æ®é•¿åº¦LENGTH
+    // Êı¾İ³¤¶ÈLENGTH
 		if(infoLength == NULL || info == NULL)
 		{
 			HexFrameToAscii(ydtSendData,0,&pos);
@@ -608,18 +608,18 @@ s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info)
 			}
 			
 			
-			// æ•°æ®å­—æ®µINFO
+			// Êı¾İ×Ö¶ÎINFO
 			//memcpy(&ydtSendData[pos], info, infoLength);
 			//pos += infoLength;
 		}
     
-    // è®¡ç®—æ ¡éªŒå’ŒCHKSUM (åŒ…å«INFOçš„æ‰€æœ‰å­—èŠ‚)
+    // ¼ÆËãĞ£ÑéºÍCHKSUM (°üº¬INFOµÄËùÓĞ×Ö½Ú)
     u16 checksum = CalChecksum(&ydtSendData[1], pos - 1);
 		u8 highByteChecksum = (u8)(checksum >> 8);
 		HexFrameToAscii(ydtSendData,highByteChecksum,&pos);
 		HexFrameToAscii(ydtSendData,(u8)checksum,&pos);
     
-    // ç»“æŸå­—èŠ‚EOI
+    // ½áÊø×Ö½ÚEOI
     ydtSendData[pos++] = BATTCOMM_EOI;
 		return pos;
 }
@@ -627,39 +627,39 @@ s8 PackBattCmdPolling(u8 addr, u8 cid1, u8 cid2, u16 infoLength, const u8* info)
 
 void AsciiFrameToHex(u8* asciiData, u16 asciiDataLength, u8* hexData, u16 hexDataMaxLength, u16* vailHexDataNum)
 {
-    // åˆå§‹åŒ–æœ‰æ•ˆè®¡æ•°ä¸º0ï¼Œé¿å…æœªå®šä¹‰å€¼
+    // ³õÊ¼»¯ÓĞĞ§¼ÆÊıÎª0£¬±ÜÃâÎ´¶¨ÒåÖµ
     *vailHexDataNum = 0;
     u16 index = 0;
 
-    // æŒ‡é’ˆåˆæ³•æ€§æ£€æŸ¥ï¼šé¿å…ç©ºæŒ‡é’ˆè®¿é—®å´©æºƒ
+    // Ö¸ÕëºÏ·¨ĞÔ¼ì²é£º±ÜÃâ¿ÕÖ¸Õë·ÃÎÊ±ÀÀ£
     if (asciiData == NULL || hexData == NULL || vailHexDataNum == NULL)
         return;
 
-    // éå†ASCIIæ•°æ®ï¼Œæ¯2ä¸ªå­—ç¬¦è½¬æ¢ä¸º1ä¸ªHEXå­—èŠ‚
+    // ±éÀúASCIIÊı¾İ£¬Ã¿2¸ö×Ö·û×ª»»Îª1¸öHEX×Ö½Ú
     for (u16 i = 0; i < asciiDataLength; i += 2)
     {
-        // å…³é”®ä¿®å¤1ï¼šåˆ¤æ–­æ˜¯å¦æœ‰å®Œæ•´çš„2ä¸ªå­—ç¬¦ï¼Œé¿å…æ•°ç»„è¶Šç•Œï¼ˆå¤„ç†å¥‡æ•°é•¿åº¦è¾“å…¥ï¼‰
+        // ¹Ø¼üĞŞ¸´1£ºÅĞ¶ÏÊÇ·ñÓĞÍêÕûµÄ2¸ö×Ö·û£¬±ÜÃâÊı×éÔ½½ç£¨´¦ÀíÆæÊı³¤¶ÈÊäÈë£©
         if (i + 1 >= asciiDataLength)
             break;
 
-        // å…³é”®ä¿®å¤2ï¼šåˆ¤æ–­è¾“å‡ºç¼“å†²åŒºæ˜¯å¦å·²æ»¡ï¼Œé¿å…æº¢å‡º
+        // ¹Ø¼üĞŞ¸´2£ºÅĞ¶ÏÊä³ö»º³åÇøÊÇ·ñÒÑÂú£¬±ÜÃâÒç³ö
         if (index >= hexDataMaxLength)
             break;
 
-        // å…³é”®ä¿®å¤3ï¼šAsciiToByteå‚æ•°ä¼ å€¼é”™è¯¯ï¼ˆåŸä¼ ç´¢å¼•i/i+1ï¼Œåº”ä¼ å¯¹åº”ASCIIå­—ç¬¦ï¼‰
-        u8 highByte = asciiData[i];    // é«˜4ä½å¯¹åº”çš„ASCIIå­—ç¬¦
-        u8 lowByte = asciiData[i + 1]; // ä½4ä½å¯¹åº”çš„ASCIIå­—ç¬¦
+        // ¹Ø¼üĞŞ¸´3£ºAsciiToByte²ÎÊı´«Öµ´íÎó£¨Ô­´«Ë÷Òıi/i+1£¬Ó¦´«¶ÔÓ¦ASCII×Ö·û£©
+        u8 highByte = asciiData[i];    // ¸ß4Î»¶ÔÓ¦µÄASCII×Ö·û
+        u8 lowByte = asciiData[i + 1]; // µÍ4Î»¶ÔÓ¦µÄASCII×Ö·û
 
-        // æ–°å¢ï¼šASCIIå­—ç¬¦åˆæ³•æ€§æ£€æŸ¥ï¼ˆä»…å…è®¸0-9ã€A-Fã€a-fï¼‰
+        // ĞÂÔö£ºASCII×Ö·ûºÏ·¨ĞÔ¼ì²é£¨½öÔÊĞí0-9¡¢A-F¡¢a-f£©
         if (!IsValidHexAscii(highByte) || !IsValidHexAscii(lowByte))
-            continue; // è·³è¿‡éæ³•å­—ç¬¦ç»„ï¼Œä¸ç”Ÿæˆé”™è¯¯HEX
+            continue; // Ìø¹ı·Ç·¨×Ö·û×é£¬²»Éú³É´íÎóHEX
 
-        // è½¬æ¢å¹¶å­˜å‚¨HEXå­—èŠ‚
+        // ×ª»»²¢´æ´¢HEX×Ö½Ú
         hexData[index] = AsciiToByte(highByte, lowByte);
-        index++; // ä»…è½¬æ¢æˆåŠŸåï¼Œç´¢å¼•æ‰é€’å¢
+        index++; // ½ö×ª»»³É¹¦ºó£¬Ë÷Òı²ÅµİÔö
     }
 
-    // è¿”å›å®é™…æœ‰æ•ˆè½¬æ¢çš„HEXå­—èŠ‚æ•°
+    // ·µ»ØÊµ¼ÊÓĞĞ§×ª»»µÄHEX×Ö½ÚÊı
     *vailHexDataNum = index;
 }
 
@@ -667,7 +667,7 @@ void setPara(u8 addr,u16 setData,u8 common_type)
 {
 	u8 arrayTmp[3] = {0};
 	
-	arrayTmp[0] = common_type; //62å¯¹åº”å……ç”µé™æµ
+	arrayTmp[0] = common_type; //62¶ÔÓ¦³äµçÏŞÁ÷
 	
 	u8 ctrsSate = setData >> 8;
 	arrayTmp[1] = ctrsSate;
@@ -762,11 +762,11 @@ void parseBatteryData(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDat
 {
 	u8 vCellNum = 0, tmpNum = 0;
 	
-	batt[address - 1].Nexttime = BATT_ONLINE_DELAT;//è¶…æ—¶è®¡æ•°é‡ç½®
+	batt[address - 1].Nexttime = BATT_ONLINE_DELAT;//³¬Ê±¼ÆÊıÖØÖÃ
 	
 	if(cycleFrameNumber == 0x4A42)
 	{
-		//æ›´æ–°æ•°æ®
+		//¸üĞÂÊı¾İ
 //		recvBattCount[0]++;
 		
 		TelemetryDataStruct* telemetryData = (TelemetryDataStruct*)hexFrame;
@@ -803,7 +803,7 @@ void parseBatteryData(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDat
 		for(u8 j = 0; j < 4; j++)
 		{
 			s16 rawTemp = (s16)swapTwoBytes(telemetryData->coreTemp[j]);
-			s16 cellTmpValue = rawTemp - 2731;//åè®®åå·®å€¼
+			s16 cellTmpValue = rawTemp - 2731;//Ğ­ÒéÆ«²îÖµ
 			batt[address-1].CellTemp[j] = cellTmpValue;
 			
 			if(j == 0)
@@ -835,86 +835,86 @@ void parseBatteryData(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDat
 	{
 		u16 battWarn = 0;
 		u8 vCellNum = 0, tCellNum =0;
-		u8 index = 3 + 16 + 1 + 4 + 6;	//ç”µå‹äº‹ä»¶ä»£ç 
+		u8 index = 3 + 16 + 1 + 4 + 6;	//µçÑ¹ÊÂ¼ş´úÂë
 		
-		u8 volEventCode = hexFrame[index];	//ç”µå‹äº‹ä»¶ä»£ç 
+		u8 volEventCode = hexFrame[index];	//µçÑ¹ÊÂ¼ş´úÂë
 		
 		if((volEventCode & 0x01) == 1)
 		{
-			battWarn |= (1 << 0);	//å•ä½“è¿‡å‹å‘Šè­¦
+			battWarn |= (1 << 0);	//µ¥Ìå¹ıÑ¹¸æ¾¯
 		}
 		else if(((volEventCode >> 2) & 0x01) == 1)
 		{
-			battWarn |= (1 << 1);	//å•ä½“æ¬ å‹å‘Šè­¦
+			battWarn |= (1 << 1);	//µ¥ÌåÇ·Ñ¹¸æ¾¯
 		}
 		else if(((volEventCode >> 4) & 0x01) == 1)
 		{
-			battWarn |= (1 << 2);	//æ€»ä½“è¿‡å‹å‘Šè­¦
+			battWarn |= (1 << 2);	//×ÜÌå¹ıÑ¹¸æ¾¯
 		}
 		else if(((volEventCode >> 6) & 0x01) == 1)
 		{
-			battWarn |= (1 << 3);	//æ€»ä½“æ¬ å‹å‘Šè­¦
+			battWarn |= (1 << 3);	//×ÜÌåÇ·Ñ¹¸æ¾¯
 		}
 		
-		u16 tmpEventCode = hexFrame[index + 1];	//æ¸©åº¦äº‹ä»¶ä»£ç 
+		u16 tmpEventCode = hexFrame[index + 1];	//ÎÂ¶ÈÊÂ¼ş´úÂë
 		
 		if((tmpEventCode & 0x01) == 1)
 		{
-			battWarn |= (1 << 6);	//ç”µæ± å……è¿‡æ¸©å‘Šè­¦
+			battWarn |= (1 << 6);	//µç³Ø³ä¹ıÎÂ¸æ¾¯
 		}
 		else if(((tmpEventCode >> 2) & 0x01) == 1)
 		{
-			battWarn |= (1 << 7);	//ç”µæ± å……æ¬ æ¸©å‘Šè­¦
+			battWarn |= (1 << 7);	//µç³Ø³äÇ·ÎÂ¸æ¾¯
 		}
 		else if(((tmpEventCode >> 8) & 0x01) == 1)
 		{
-			battWarn |= (1 << 8);	//ç¯å¢ƒé«˜æ¸©å‘Šè­¦
+			battWarn |= (1 << 8);	//»·¾³¸ßÎÂ¸æ¾¯
 		}
 		else if(((tmpEventCode >> 10) & 0x01) == 1)
 		{
-			battWarn |= (1 << 9);	//ç¯å¢ƒä½æ¸©å‘Šè­¦
+			battWarn |= (1 << 9);	//»·¾³µÍÎÂ¸æ¾¯
 		}
 		else if(((tmpEventCode >> 4) & 0x01) == 1)
 		{
-			battWarn |= (1 << 13);	//æ”¾ç”µè¿‡æ¸©å‘Šè­¦
+			battWarn |= (1 << 13);	//·Åµç¹ıÎÂ¸æ¾¯
 		}
 		else if(((tmpEventCode >> 6) & 0x01) == 1)
 		{
-			battWarn |= (1 << 14);	//æ”¾ç”µä½æ¸©å‘Šè­¦
+			battWarn |= (1 << 14);	//·ÅµçµÍÎÂ¸æ¾¯
 		}
 		 
 
 		
-		u8 currentEventCode = hexFrame[index + 3];	//ç”µæµäº‹ä»¶ä»£ç 
+		u8 currentEventCode = hexFrame[index + 3];	//µçÁ÷ÊÂ¼ş´úÂë
 		
 		if((currentEventCode & 0x01) == 1)
 		{
-			battWarn |= (1 << 4);	//å……è¿‡æµå‘Šè­¦
+			battWarn |= (1 << 4);	//³ä¹ıÁ÷¸æ¾¯
 		}
 		else if(((currentEventCode >> 2) & 0x01) == 1)
 		{
-			battWarn |= (1 << 5);	//æ”¾è¿‡æµå‘Šè­¦
+			battWarn |= (1 << 5);	//·Å¹ıÁ÷¸æ¾¯
 		}
 		else if(((currentEventCode >> 5) & 0x01) == 1)
 		{
-			battWarn |= (1 << 15);	//çŸ­è·¯ä¿æŠ¤
+			battWarn |= (1 << 15);	//¶ÌÂ·±£»¤
 		}
 		
-		u8 mosTmpAlarmState = hexFrame[index - 5];	//MOSæ¸©åº¦å‘Šè­¦çŠ¶æ€
+		u8 mosTmpAlarmState = hexFrame[index - 5];	//MOSÎÂ¶È¸æ¾¯×´Ì¬
 		
 		if(mosTmpAlarmState == HIGH_ALARM)
 		{
-			battWarn |= (1 << 10);	//MOSè¿‡æ¸©å‘Šè­¦
+			battWarn |= (1 << 10);	//MOS¹ıÎÂ¸æ¾¯
 		}
 		
 		u8 socAlarmState = hexFrame[index + 3];
 		
 		if(socAlarmState == 1)
 		{
-			battWarn |= (1 << 11);	//SOCå‘Šè­¦
+			battWarn |= (1 << 11);	//SOC¸æ¾¯
 		}
 		
-		u8 fetEventCode = hexFrame[index + 5];	//è¯»å–å……ç”µMOSçŠ¶æ€
+		u8 fetEventCode = hexFrame[index + 5];	//¶ÁÈ¡³äµçMOS×´Ì¬
 		
 		if(((fetEventCode >> 1) & 0x01) == 1)
 		{
@@ -936,15 +936,15 @@ void parseBatteryData(u16 cycleFrameNumber, u8 address, u8* hexFrame, u16 hexDat
 		
 		u8 sysStatusCode = hexFrame[index + 6];
 		
-		//å¾…æœº
+		//´ı»ú
 		if((sysStatusCode & 0x01) == 0 && ((sysStatusCode & 0x02) == 0))
 			batt[address - 1].B_Status = 8;
 		
-		//ç›´é€šæ”¾ç”µ
+		//Ö±Í¨·Åµç
 		if((sysStatusCode & 0x01) != 0 && ((sysStatusCode & 0x02) == 0))
 			batt[address - 1].B_Status = 3;
 		
-		//ç›´é€šå……ç”µ
+		//Ö±Í¨³äµç
 		if((sysStatusCode & 0x01) == 0 && ((sysStatusCode & 0x02) != 0))
 			batt[address - 1].B_Status = 2;
 		
@@ -969,16 +969,16 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 	if(dataLen < 1)
 		return NULL;
 	
-	//æ ¡éªŒå¸§å¤´ å¸§å°¾
+	//Ğ£ÑéÖ¡Í· Ö¡Î²
 	if (recData[0] != BATTCOMM_SOI || recData[dataLen - 1] != BATTCOMM_EOI)  
 		return NULL;
 
-	// è§£æåŸºæœ¬å­—æ®µ
+	// ½âÎö»ù±¾×Ö¶Î
     u8 version = AsciiToByte(recData[1], recData[2]);
     u8 address = AsciiToByte(recData[3], recData[4]);
     u8 rtn = AsciiToByte(recData[7], recData[8]);
     
-    // æ ¡éªŒç‰ˆæœ¬ã€åœ°å€å’ŒRTN
+    // Ğ£Ñé°æ±¾¡¢µØÖ·ºÍRTN
     if (version != BATTCOMM_VER || 
         address < BATTERY_START_ADDR || 
         address > BATT_MAX_NUM ||
@@ -994,15 +994,15 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 	if(recCRC != calCRC)
 		return NULL;
 
-	//è·å–æ•°æ®é•¿åº¦
+	//»ñÈ¡Êı¾İ³¤¶È
 	u16 tmpLen = (AsciiToByte(recData[9], recData[10]) << 8) | AsciiToByte(recData[11], recData[12]);
 	tmpLen &= 0x0FFF; 
 	
-	//å°†ASCIIç æ•°æ®é•¿åº¦è½¬ä¸ºHEXæ•°æ®é•¿åº¦
+	//½«ASCIIÂëÊı¾İ³¤¶È×ªÎªHEXÊı¾İ³¤¶È
 	u16 hexDataLength = 0;
 	u8 hexFrame[SINGLE_HEX_FRAME_LENGTH] = {0};
 	
-	//å°†æ•°æ®æ®µè½¬ä¸ºHEX
+	//½«Êı¾İ¶Î×ªÎªHEX
 	AsciiFrameToHex(&recData[13], tmpLen, hexFrame, SINGLE_HEX_FRAME_LENGTH, &hexDataLength);
 	
 	parseBatteryData(cycleFrameNumber, address, hexFrame, hexDataLength);
@@ -1013,9 +1013,9 @@ void *DuleWithDataBatteryCommon(u8 *recData,u16 *dataLength)
 }
 	const u8 BattModbusCmdPoing[][5] = 
 {
-   {0x03, 0x00, 0x00, 0x00, 0x28},  // ä¸€æ¬¡è·å–å…¨éƒ¨å®æ—¶æ•°æ®ï¼ˆ37ä¸ªå¯„å­˜å™¨ï¼‰ï¼‰
-   {0x03, 0x00, 0x3C, 0x00, 0x37},  // å‚æ•°ï¼ˆ0x003C~0x0072ï¼Œå…±55ä¸ªå¯„å­˜å™¨ï¼‰
-   {0x03, 0x00, 0x96, 0x00, 0x1E},  // ç‰ˆæœ¬ SNç 	
+   {0x03, 0x00, 0x00, 0x00, 0x28},  // Ò»´Î»ñÈ¡È«²¿ÊµÊ±Êı¾İ£¨37¸ö¼Ä´æÆ÷£©£©
+   {0x03, 0x00, 0x3C, 0x00, 0x37},  // ²ÎÊı£¨0x003C~0x0072£¬¹²55¸ö¼Ä´æÆ÷£©
+   {0x03, 0x00, 0x96, 0x00, 0x1E},  // °æ±¾ SNÂë	
 };
 
 u16 gModbusReg[ MB_BATT_BASE*LI_BATTERY_NUM];
@@ -1036,11 +1036,11 @@ void GetBattCmd(u8 addr, u8 cmd)
     battSend[7] = tmp_crc >> 8;
 
     if(gBmsTxMutex == NULL) return;
-    if(xSemaphoreTake(gBmsTxMutex, 0) != pdTRUE)   // éé˜»å¡ï¼Œæ‹¿ä¸åˆ°å°±è·³è¿‡æœ¬è½®è½®è¯¢
+    if(xSemaphoreTake(gBmsTxMutex, 0) != pdTRUE)   // ·Ç×èÈû£¬ÄÃ²»µ½¾ÍÌø¹ı±¾ÂÖÂÖÑ¯
         return;
     pusartBatt->SendDataEx(battSend, 8);
     u16 guard = 0;
-    while(!pusartBatt->IsTxEmpty()) {              // ç­‰è¯»å¸§å‘å®Œå†é‡Šæ”¾é”
+    while(!pusartBatt->IsTxEmpty()) {              // µÈ¶ÁÖ¡·¢ÍêÔÙÊÍ·ÅËø
         if(++guard >= 20000) break;
     }
     vTaskDelay(pdMS_TO_TICKS(3));
@@ -1058,17 +1058,17 @@ void BatModbusCmdPolling(void)
     BattNextFlag = cmd;
 
     battAddr++;
-    if(battAddr > LI_BATTERY_NUM)        // 6ä¸ªç”µæ± éƒ½å‘å®Œ
+    if(battAddr > LI_BATTERY_NUM)        // 6¸öµç³Ø¶¼·¢Íê
     {
-        if(cmd == 0)     // â† åœ¨ cmd++ ä¹‹å‰åˆ¤æ–­ï¼šå½“å‰åˆšå‘å®Œ cmd=0 çš„6ä¸ªç”µæ± 
+        if(cmd == 0)     // ¡û ÔÚ cmd++ Ö®Ç°ÅĞ¶Ï£ºµ±Ç°¸Õ·¢Íê cmd=0 µÄ6¸öµç³Ø
         {
-            // æœ¬è½®(cmd=0)æ”¶åˆ°çš„ç”µæµå·²åœ¨ DuleWithBatt ä¸­é€èŠ‚ç´¯åŠ åˆ° gBattCurSumï¼Œè¿™é‡Œåªåšå‘å¸ƒ
+            // ±¾ÂÖ(cmd=0)ÊÕµ½µÄµçÁ÷ÒÑÔÚ DuleWithBatt ÖĞÖğ½ÚÀÛ¼Óµ½ gBattCurSum£¬ÕâÀïÖ»×ö·¢²¼
             totalBattI = (s16)gBattCurSum;
 //					  if(onlineCount>0)
             synflag = 1;
-            gBattCurSum = 0;               // æ¸…é›¶ï¼Œå¼€å§‹ä¸‹ä¸€è½®ç´¯åŠ 
+            gBattCurSum = 0;               // ÇåÁã£¬¿ªÊ¼ÏÂÒ»ÂÖÀÛ¼Ó
             for(u8 k = 0; k < LI_BATTERY_NUM; k++)
-                battIRecv[k] = 0;          // æ¸…é™¤æœ¬è½®æ¥æ”¶æ ‡è®°ï¼Œä¸‹ä¸€è½®é‡æ–°é€èŠ‚ç´¯åŠ 
+                battIRecv[k] = 0;          // Çå³ı±¾ÂÖ½ÓÊÕ±ê¼Ç£¬ÏÂÒ»ÂÖÖØĞÂÖğ½ÚÀÛ¼Ó
         }
 
         battAddr = BATTERY_START_ADDR;
@@ -1082,7 +1082,7 @@ void BatModbusCmdPolling(void)
 void DuleWithBatt(u8 *pdat, u16 *plen)
 {
 	
-	if(gBmsWrBusy) return;      // å¹³å°/èœå•å†™å¸§æœŸé—´ï¼Œä¸æ¶ˆè´¹æ¥æ”¶
+	if(gBmsWrBusy) return;      // Æ½Ì¨/²Ëµ¥Ğ´Ö¡ÆÚ¼ä£¬²»Ïû·Ñ½ÓÊÕ
 
     u8 slaveAddr = pdat[0];
     u8 funcCode  = pdat[1];
@@ -1095,19 +1095,19 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
 
     u16 baseAddr = (slaveAddr - 1) * MB_BATT_BASE;
 
-    // â˜… ç”¨çœŸå®å¸§é•¿æ¨ç®—å¯„å­˜å™¨ä¸ªæ•°, ä¸å†ä¾èµ–åº”ç­”å¸§é‡Œçš„ byteCount
+    // ¡ï ÓÃÕæÊµÖ¡³¤ÍÆËã¼Ä´æÆ÷¸öÊı, ²»ÔÙÒÀÀµÓ¦´ğÖ¡ÀïµÄ byteCount
     u16 frameLen = (plen != NULL) ? *plen : (u16)(5 + byteCount);
     if(frameLen < 5) return;
     u16 regCount = (u16)((frameLen - 5) / 2);
 
-    // æŒ‰å¯„å­˜å™¨ä¸ªæ•°åŒºé—´è¯†åˆ«å‘½ä»¤(åŒºé—´ä¸é‡å )
+    // °´¼Ä´æÆ÷¸öÊıÇø¼äÊ¶±ğÃüÁî(Çø¼ä²»ÖØµş)
     u16 storeOff;
-    if      (regCount >= 35 && regCount <= 48) storeOff = 0;    // cmd=0 å®æ—¶æ•°æ®(çº¦40)
-    else if (regCount >= 49 && regCount <= 70) storeOff = 40;   // cmd=1 å‚æ•°(çº¦55)
-    else if (regCount >= 20 && regCount <= 34) storeOff = 110;  // cmd=2 ç‰ˆæœ¬SN(çº¦30)
-    else return;                               // æ— æ³•è¯†åˆ«, ä¸¢å¼ƒ
+    if      (regCount >= 35 && regCount <= 48) storeOff = 0;    // cmd=0 ÊµÊ±Êı¾İ(Ô¼40)
+    else if (regCount >= 49 && regCount <= 70) storeOff = 40;   // cmd=1 ²ÎÊı(Ô¼55)
+    else if (regCount >= 20 && regCount <= 34) storeOff = 110;  // cmd=2 °æ±¾SN(Ô¼30)
+    else return;                               // ÎŞ·¨Ê¶±ğ, ¶ªÆú
 
-    if((u32)(storeOff + regCount) > MB_BATT_BASE) return;       // è¶Šç•Œä¿æŠ¤
+    if((u32)(storeOff + regCount) > MB_BATT_BASE) return;       // Ô½½ç±£»¤
 
     u8 dataStartIndex = 3;
     for(u16 i = 0; i < regCount; i++)
@@ -1116,75 +1116,75 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
 
     batt[slaveAddr - 1].Nexttime = BATT_ONLINE_DELAT;
 
-    // â˜… åªè¦æœ¬æ¬¡æ˜¯å®æ—¶æ•°æ®åº”ç­”, å°±æ— æ¡ä»¶æå– batt[]ï¼ˆåŸæ¥çš„ if(BattNextFlag==0) åˆ æ‰ï¼‰
+    // ¡ï Ö»Òª±¾´ÎÊÇÊµÊ±Êı¾İÓ¦´ğ, ¾ÍÎŞÌõ¼şÌáÈ¡ batt[]£¨Ô­À´µÄ if(BattNextFlag==0) É¾µô£©
     if(storeOff == 0)
     {
-        u16 *p = &gModbusReg[baseAddr];  // æŒ‡å‘è¯¥ç”µæ± æ•°æ®åŒºèµ·å§‹ (offset 0)
+        u16 *p = &gModbusReg[baseAddr];  // Ö¸Ïò¸Ãµç³ØÊı¾İÇøÆğÊ¼ (offset 0)
 
-        // ---- ç»„å‹ (PACE 0x0001, 10mV) ----
+        // ---- ×éÑ¹ (PACE 0x0001, 10mV) ----
         batt[slaveAddr - 1].Vbat = p[1];
 
-        // ---- å……æ”¾ç”µç”µæµ (PACE 0x0000, INT16, 10mA) ----
+        // ---- ³ä·ÅµçµçÁ÷ (PACE 0x0000, INT16, 10mA) ----
         batt[slaveAddr - 1].Ibus = (s16)p[0];
 
         // ---- SOC / SOH (PACE 0x0002~0x0003, %) ----
         batt[slaveAddr - 1].B_SOC = (u8)p[2];
         batt[slaveAddr - 1].B_SOH = (u8)p[3];
 
-        // ---- å‘Šè­¦/ä¿æŠ¤çŠ¶æ€ (PACE 0x0009~0x000A) ----
+        // ---- ¸æ¾¯/±£»¤×´Ì¬ (PACE 0x0009~0x000A) ----
 			{
 				u16 paceWarn = p[9];
 				u32 warn = 0;
-				if(paceWarn & (1 << 0))  warn |= BATT_CELL_VOLT_HIGH;  // å•ä½“è¿‡å‹
-				if(paceWarn & (1 << 1))  warn |= BATT_CELL_VOLT_LOW;   // å•ä½“æ¬ å‹	
-				if(paceWarn & (1 << 2))  warn |= BATT_VOLT_HIGH;       // ç»„è¿‡å‹
-				if(paceWarn & (1 << 3))  warn |= BATT_VOLT_LOW;        // ç»„æ¬ å‹3
+				if(paceWarn & (1 << 0))  warn |= BATT_CELL_VOLT_HIGH;  // µ¥Ìå¹ıÑ¹
+				if(paceWarn & (1 << 1))  warn |= BATT_CELL_VOLT_LOW;   // µ¥ÌåÇ·Ñ¹	
+				if(paceWarn & (1 << 2))  warn |= BATT_VOLT_HIGH;       // ×é¹ıÑ¹
+				if(paceWarn & (1 << 3))  warn |= BATT_VOLT_LOW;        // ×éÇ·Ñ¹3
 				
-				if(paceWarn & (1 << 4))  warn |= BATT_OVER_CHG;        // å……ç”µè¿‡æµ
-				if(paceWarn & (1 << 5))  warn |= BATT_OVER_DHG;        // æ”¾ç”µè¿‡æµ
-				if(paceWarn & (1 << 8))  warn |= BATT_CHG_TEMP_HIGH;   // å……ç”µé«˜æ¸©(ç”µèŠ¯)
-				if(paceWarn & (1 << 9))  warn |= BATT_DHG_TEMP_HIGH;   // æ”¾ç”µé«˜æ¸©(ç”µèŠ¯)
-				if(paceWarn & (1 << 10)) warn |= BATT_CHG_TEMP_LOW;    // å……ç”µä½æ¸©(ç”µèŠ¯)
-				if(paceWarn & (1 << 11)) warn |= BATT_DHG_TEMP_LOW;    // æ”¾ç”µä½æ¸©(ç”µèŠ¯)
-				if(paceWarn & (1 << 12)) warn |= ENVTEMP_TEMP_HIGH;    // ç¯å¢ƒé«˜æ¸©
-				if(paceWarn & (1 << 13)) warn |= ENVTEMP_TEMP_LOW;     // ç¯å¢ƒä½æ¸©
-				if(paceWarn & (1 << 14)) warn |= BATT_MOS_TEMP_HIGH;   // MOSFETé«˜æ¸©
-				if(paceWarn & (1 << 15)) warn |= BATT_SOC_LOW;         // SOCä½
+				if(paceWarn & (1 << 4))  warn |= BATT_OVER_CHG;        // ³äµç¹ıÁ÷
+				if(paceWarn & (1 << 5))  warn |= BATT_OVER_DHG;        // ·Åµç¹ıÁ÷
+				if(paceWarn & (1 << 8))  warn |= BATT_CHG_TEMP_HIGH;   // ³äµç¸ßÎÂ(µçĞ¾)
+				if(paceWarn & (1 << 9))  warn |= BATT_DHG_TEMP_HIGH;   // ·Åµç¸ßÎÂ(µçĞ¾)
+				if(paceWarn & (1 << 10)) warn |= BATT_CHG_TEMP_LOW;    // ³äµçµÍÎÂ(µçĞ¾)
+				if(paceWarn & (1 << 11)) warn |= BATT_DHG_TEMP_LOW;    // ·ÅµçµÍÎÂ(µçĞ¾)
+				if(paceWarn & (1 << 12)) warn |= ENVTEMP_TEMP_HIGH;    // »·¾³¸ßÎÂ
+				if(paceWarn & (1 << 13)) warn |= ENVTEMP_TEMP_LOW;     // »·¾³µÍÎÂ
+				if(paceWarn & (1 << 14)) warn |= BATT_MOS_TEMP_HIGH;   // MOSFET¸ßÎÂ
+				if(paceWarn & (1 << 15)) warn |= BATT_SOC_LOW;         // SOCµÍ
 				batt[slaveAddr - 1].BattWarning = warn;
 			}
 			
-				batt[slaveAddr - 1].B_Status  = p[11];//ç”µæ± çŠ¶æ€/æ•…éšœ
+				batt[slaveAddr - 1].B_Status  = p[11];//µç³Ø×´Ì¬/¹ÊÕÏ
 
 
-        // ---- å•ä½“ç”µå‹ 16 èŠ‚ (PACE 0x000F~0x001E, mV) ----
+        // ---- µ¥ÌåµçÑ¹ 16 ½Ú (PACE 0x000F~0x001E, mV) ----
         for(u8 i = 0; i < 16; i++)
         {
             batt[slaveAddr - 1].CellV[i] = p[15 + i];
         }
 	
-        // ---- å•ä½“æ¸©åº¦ 4 è·¯ (PACE 0x001F~0x0022, INT16, 0.1â„ƒ) ----
-        // PACE æ¸©åº¦æ˜¯æœ‰ç¬¦å· INT16ï¼Œè´Ÿæ¸©æŒ‰0å¤„ç†
+        // ---- µ¥ÌåÎÂ¶È 4 Â· (PACE 0x001F~0x0022, INT16, 0.1¡æ) ----
+        // PACE ÎÂ¶ÈÊÇÓĞ·ûºÅ INT16£¬¸ºÎÂ°´0´¦Àí
         for(u8 i = 0; i < 4; i++)
         {
             s16 rawTemp = (s16)p[31 + i];
             batt[slaveAddr - 1].CellTemp[i] = (rawTemp > 0) ? (u16)rawTemp : 0;
         }
 
-        // ---- è®¡ç®—æœ€é«˜/æœ€ä½å•ä½“ç”µå‹ ----
-        // PACE åè®®ä¸æä¾›é¢„è®¡ç®—å€¼ï¼Œç”± H52C0 è‡ªè¡Œè®¡ç®—
+        // ---- ¼ÆËã×î¸ß/×îµÍµ¥ÌåµçÑ¹ ----
+        // PACE Ğ­Òé²»Ìá¹©Ô¤¼ÆËãÖµ£¬ÓÉ H52C0 ×ÔĞĞ¼ÆËã
         {
             u16 vMax = 0, vMin = 0xFFFF;
             for(u8 i = 0; i < 16; i++)
             {
                 u16 v = batt[slaveAddr - 1].CellV[i];
                 if(v > vMax) vMax = v;
-                if(v > 0 && v < vMin) vMin = v;  // æ’é™¤æœªæ¥å…¥ç”µèŠ¯(0)
+                if(v > 0 && v < vMin) vMin = v;  // ÅÅ³ıÎ´½ÓÈëµçĞ¾(0)
             }
             batt[slaveAddr - 1].CellVMax = vMax;
             batt[slaveAddr - 1].CellVMin = (vMin == 0xFFFF) ? 0 : vMin;
         }
 
-        // ---- è®¡ç®—æœ€é«˜/æœ€ä½æ¸©åº¦ ----
+        // ---- ¼ÆËã×î¸ß/×îµÍÎÂ¶È ----
         {
             u16 tMax = 0, tMin = 0xFFFF;
             for(u8 i = 0; i < 4; i++)
@@ -1197,24 +1197,24 @@ void DuleWithBatt(u8 *pdat, u16 *plen)
             batt[slaveAddr - 1].CellTempMin = (tMin == 0xFFFF) ? 0 : tMin;
         }
 				
-				if(battIRecv[slaveAddr - 1] == 0)   // æœ¬è½®é¦–æ”¶ â†’ ç´¯åŠ è¿›æœ¬è½®ä¸´æ—¶å’Œ
+				if(battIRecv[slaveAddr - 1] == 0)   // ±¾ÂÖÊ×ÊÕ ¡ú ÀÛ¼Ó½ø±¾ÂÖÁÙÊ±ºÍ
 				    gBattCurSum += batt[slaveAddr - 1].Ibus / 10;
-				battIRecv[slaveAddr - 1] = 1;   // æ ‡è®°è¯¥ç”µæ± ç”µæµå·²æ”¶åˆ°ï¼ˆä»…cmd=0å®æ—¶æ•°æ®æ›´æ–°Ibusæ—¶æ ‡è®°ï¼‰
+				battIRecv[slaveAddr - 1] = 1;   // ±ê¼Ç¸Ãµç³ØµçÁ÷ÒÑÊÕµ½£¨½öcmd=0ÊµÊ±Êı¾İ¸üĞÂIbusÊ±±ê¼Ç£©
 				
     }
 		
 	  if(storeOff==40)
 		{
-				// ç”¨ storeOff(=37) æŒ‡å‘å‚æ•°åŒºèµ·ç‚¹
+				// ÓÃ storeOff(=37) Ö¸Ïò²ÎÊıÇøÆğµã
 				u16 *para = &gModbusReg[baseAddr + storeOff];
 				
-				// PACE 0x0045: Pack UV protection (ç”µæ± ç»„æ¬ å‹ä¿æŠ¤, mV)
+				// PACE 0x0045: Pack UV protection (µç³Ø×éÇ·Ñ¹±£»¤, mV)
 				batt[slaveAddr - 1].Batt_UV_protuct = para[9];
 				
-				// PACE 0x0046: Pack UV release protection (ç”µæ± ç»„æ¬ å‹æ¢å¤, mV)  
+				// PACE 0x0046: Pack UV release protection (µç³Ø×éÇ·Ñ¹»Ö¸´, mV)  
 				batt[slaveAddr - 1].Batt_UV_recover  = para[10];
 			
-				batt[slaveAddr - 1].B_SOC_Set = (u8)para[52] * 100;   // PACE 0~100 â†’ Ã—100 é…åˆ %F.2%(Ã·100)
+				batt[slaveAddr - 1].B_SOC_Set = (u8)para[52] * 100;   // PACE 0~100 ¡ú ¡Á100 ÅäºÏ %F.2%(¡Â100)
 		}
 		
 		
@@ -1225,16 +1225,16 @@ void BmsWriteSingleReg(u8 addr, u16 reg, u16 val)
     u8 frame[8];  
     u16 crc;  
   
-    frame[0] = addr;                    // ä»æœºåœ°å€  
-    frame[1] = 0x06;                    // åŠŸèƒ½ç  06H  
-    frame[2] = (reg >> 8) & 0xFF;       // å¯„å­˜å™¨åœ°å€é«˜å­—èŠ‚  
-    frame[3] = reg & 0xFF;              // å¯„å­˜å™¨åœ°å€ä½å­—èŠ‚  
-    frame[4] = (val >> 8) & 0xFF;       // æ•°æ®é«˜å­—èŠ‚  
-    frame[5] = val & 0xFF;              // æ•°æ®ä½å­—èŠ‚  
+    frame[0] = addr;                    // ´Ó»úµØÖ·  
+    frame[1] = 0x06;                    // ¹¦ÄÜÂë 06H  
+    frame[2] = (reg >> 8) & 0xFF;       // ¼Ä´æÆ÷µØÖ·¸ß×Ö½Ú  
+    frame[3] = reg & 0xFF;              // ¼Ä´æÆ÷µØÖ·µÍ×Ö½Ú  
+    frame[4] = (val >> 8) & 0xFF;       // Êı¾İ¸ß×Ö½Ú  
+    frame[5] = val & 0xFF;              // Êı¾İµÍ×Ö½Ú  
   
     crc = count_CRC(frame, 6);  
-    frame[6] = crc & 0xFF;              // CRC ä½å­—èŠ‚  
-    frame[7] = crc >> 8;                // CRC é«˜å­—èŠ‚  
+    frame[6] = crc & 0xFF;              // CRC µÍ×Ö½Ú  
+    frame[7] = crc >> 8;                // CRC ¸ß×Ö½Ú  
   
     pusartBatt->SendDataEx(frame, 8);  
 }
@@ -1260,24 +1260,24 @@ void BmsWriteMultiReg(u8 addr, u16 startReg, u8 count, u16 *vals)
     frame[len]     = crc & 0xFF;
     frame[len + 1] = crc >> 8;
 
-    // è·å–BMSä¸²å£äº’æ–¥é”ï¼šå¹³å°å†™å¸§ä¸è½®è¯¢è¯»å¸§äº’æ–¥
+    // »ñÈ¡BMS´®¿Ú»¥³âËø£ºÆ½Ì¨Ğ´Ö¡ÓëÂÖÑ¯¶ÁÖ¡»¥³â
     if(gBmsTxMutex == NULL) return;
     if(xSemaphoreTake(gBmsTxMutex, pdMS_TO_TICKS(100)) != pdTRUE)
-        return;                          // æ‹¿ä¸åˆ°é”ï¼ˆ100msè¶…æ—¶ï¼‰å°±æ”¾å¼ƒæœ¬æ¬¡å†™
+        return;                          // ÄÃ²»µ½Ëø£¨100ms³¬Ê±£©¾Í·ÅÆú±¾´ÎĞ´
 
     pusartBatt->SendDataEx(frame, len + 2);
     u16 guard = 0;
-    while(!pusartBatt->IsTxEmpty()) {    // ç­‰å†™å¸§å®Œæ•´å‘å‡º
+    while(!pusartBatt->IsTxEmpty()) {    // µÈĞ´Ö¡ÍêÕû·¢³ö
         if(++guard >= 20000) break;
     }
-    vTaskDelay(pdMS_TO_TICKS(6));        // æœ«å­—èŠ‚ç§»ä½ + 485åˆ‡æ¥æ”¶ + å¸§é—´é™é»˜
+    vTaskDelay(pdMS_TO_TICKS(6));        // Ä©×Ö½ÚÒÆÎ» + 485ÇĞ½ÓÊÕ + Ö¡¼ä¾²Ä¬
 
-    xSemaphoreGive(gBmsTxMutex);         // é‡Šæ”¾é”
+    xSemaphoreGive(gBmsTxMutex);         // ÊÍ·ÅËø
 }
 
-// å‘é€ 10H å†™å¸§å¹¶åŒæ­¥ç­‰å¾… BMS åº”ç­”(æœ€å¤š300ms)ã€‚
-// è¿”å›ç»“æœå†™å…¥ gBmsWrResult: 0=æˆåŠŸ 1=å‚æ•°/é”é”™ 2=BMSå¼‚å¸¸(å¸¦gBmsWrErrCode) 3=è¶…æ—¶æ— åº”ç­”
-// åªåœ¨ä»»åŠ¡ä¸Šä¸‹æ–‡è°ƒç”¨(Uart_Task å¹³å°å†™è·¯å¾„)ã€‚
+// ·¢ËÍ 10H Ğ´Ö¡²¢Í¬²½µÈ´ı BMS Ó¦´ğ(×î¶à300ms)¡£
+// ·µ»Ø½á¹ûĞ´Èë gBmsWrResult: 0=³É¹¦ 1=²ÎÊı/Ëø´í 2=BMSÒì³£(´øgBmsWrErrCode) 3=³¬Ê±ÎŞÓ¦´ğ
+// Ö»ÔÚÈÎÎñÉÏÏÂÎÄµ÷ÓÃ(Uart_Task Æ½Ì¨Ğ´Â·¾¶)¡£
 u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
 {
     gBmsWrResult = BMS_WR_ERR_LOCK;
@@ -1303,22 +1303,22 @@ u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
     frame[len + 1] = crc >> 8;
 
     if(gBmsTxMutex == NULL) return BMS_WR_ERR_LOCK;
-    gBmsWrBusy = 1;                                   // é€šçŸ¥Batt_Taskæš‚åœæ¶ˆè´¹BMSåº”ç­”/è½®è¯¢
+    gBmsWrBusy = 1;                                   // Í¨ÖªBatt_TaskÔİÍ£Ïû·ÑBMSÓ¦´ğ/ÂÖÑ¯
     if(xSemaphoreTake(gBmsTxMutex, pdMS_TO_TICKS(100)) != pdTRUE)
     {
         gBmsWrBusy = 0;
-        return BMS_WR_ERR_LOCK;                       // æ‹¿ä¸åˆ°é”(100msè¶…æ—¶)
+        return BMS_WR_ERR_LOCK;                       // ÄÃ²»µ½Ëø(100ms³¬Ê±)
     }
 
-    pusartBatt->ClearRxBuf();                         // æ¸…ç©ºæ—§æ®‹ç•™ï¼Œåªç•™æœ¬å¸§åº”ç­”
+    pusartBatt->ClearRxBuf();                         // Çå¿Õ¾É²ĞÁô£¬Ö»Áô±¾Ö¡Ó¦´ğ
     pusartBatt->SendDataEx(frame, len + 2);
     u16 guard = 0;
     while(!pusartBatt->IsTxEmpty()) {
         if(++guard >= 20000) break;
     }
-    vTaskDelay(pdMS_TO_TICKS(8));                     // æœ«å­—èŠ‚ç§»ä½+485åˆ‡æ¥æ”¶+BMSå¤„ç†
+    vTaskDelay(pdMS_TO_TICKS(8));                     // Ä©×Ö½ÚÒÆÎ»+485ÇĞ½ÓÊÕ+BMS´¦Àí
 
-    // ---- ç­‰å¾…åº”ç­”: ç›®æ ‡addr + 0x10(8B) æˆ– 0x90(5B) ----
+    // ---- µÈ´ıÓ¦´ğ: Ä¿±êaddr + 0x10(8B) »ò 0x90(5B) ----
     u8  rbuf[16];
     u16 rn = 0;
     u8  done = 0;
@@ -1330,7 +1330,7 @@ u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
             u8 b;
             if(pusartBatt->GetRxByte(b)) rbuf[rn++] = b;
         }
-        if(rn > 0 && rbuf[0] != addr)                 // éæœ¬ä»ç«™åº”ç­”/å™ªå£° â†’ ä¸¢å¼ƒé¦–å­—èŠ‚
+        if(rn > 0 && rbuf[0] != addr)                 // ·Ç±¾´ÓÕ¾Ó¦´ğ/ÔëÉù ¡ú ¶ªÆúÊ××Ö½Ú
         {
             for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
             rn--;
@@ -1340,9 +1340,9 @@ u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
         {
             u8 fc = rbuf[1];
             u16 need = 0, calc = 0;
-            if(fc == 0x10) need = 8;                  // æ­£å¸¸å†™åº”ç­”
-            else if(fc == 0x90) need = 5;             // å¼‚å¸¸åº”ç­”
-            else                                      // å…¶å®ƒ(å¦‚è½®è¯¢æ®‹ç•™03/04) â†’ ä¸¢å¼ƒé¦–å­—èŠ‚
+            if(fc == 0x10) need = 8;                  // Õı³£Ğ´Ó¦´ğ
+            else if(fc == 0x90) need = 5;             // Òì³£Ó¦´ğ
+            else                                      // ÆäËü(ÈçÂÖÑ¯²ĞÁô03/04) ¡ú ¶ªÆúÊ××Ö½Ú
             {
                 for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
                 rn--;
@@ -1359,7 +1359,7 @@ u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
                     done = 1;
                     break;
                 }
-                else                                  // CRCé”™ â†’ ä¸¢å¼ƒé¦–å­—èŠ‚ç»§ç»­
+                else                                  // CRC´í ¡ú ¶ªÆúÊ××Ö½Ú¼ÌĞø
                 {
                     for(u16 k = 1; k < rn; k++) rbuf[k-1] = rbuf[k];
                     rn--;
@@ -1377,17 +1377,17 @@ u8 BmsWriteMultiRegAck(u8 addr, u16 startReg, u8 count, u16 *vals)
 
 
 
-#define BATT_PARA_RANGE 100 //å¹³å°æ¯ç”µæ± å‚æ•°æ•°é‡ 55å‚æ•°1 + 15é¢„ç•™ + 30SNç 
-#define BATT_PARA1      55    //ç”µæ± å‚æ•°1éƒ¨åˆ† SNç ä¹‹å‰çš„å‚æ•°
-#define BATT_RESERVED   15    //å‚æ•°1ä¸SNç ä¹‹é—´çš„é¢„ç•™åŒº
+#define BATT_PARA_RANGE 100 //Æ½Ì¨Ã¿µç³Ø²ÎÊıÊıÁ¿ 55²ÎÊı1 + 15Ô¤Áô + 30SNÂë
+#define BATT_PARA1      55    //µç³Ø²ÎÊı1²¿·Ö SNÂëÖ®Ç°µÄ²ÎÊı
+#define BATT_RESERVED   15    //²ÎÊı1ÓëSNÂëÖ®¼äµÄÔ¤ÁôÇø
 u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
 {
-    gBmsWrResult = BMS_WR_ERR_LOCK;      // é»˜è®¤å¤±è´¥
+    gBmsWrResult = BMS_WR_ERR_LOCK;      // Ä¬ÈÏÊ§°Ü
     if(count == 0) return BMS_WR_ERR_LOCK;
-    // å¹³å°ç”µæ± å‚æ•°åŒº: 60000 èµ·ï¼Œæ¯ç”µæ±  100 ä¸ª (55å‚æ•°1 + 15é¢„ç•™ + 30SNç )ï¼Œ6 ç”µæ± å…± 600
+    // Æ½Ì¨µç³Ø²ÎÊıÇø: 60000 Æğ£¬Ã¿µç³Ø 100 ¸ö (55²ÎÊı1 + 15Ô¤Áô + 30SNÂë)£¬6 µç³Ø¹² 600
     if(platformStart < 60000 || (u32)(platformStart + count) > 60600) return BMS_WR_ERR_LOCK;
 
-    // ---- æ‰¹é‡: æŒ‰ ç”µæ± å·/æ®µ è¾¹ç•Œæ‹†åˆ†, æ¯æ®µä¸€æ¡ 10H ----
+    // ---- ÅúÁ¿: °´ µç³ØºÅ/¶Î ±ß½ç²ğ·Ö, Ã¿¶ÎÒ»Ìõ 10H ----
     static u16 batch[85];
     u8  battNum = 0, seg = 0xFF;
     u16 bmsStart = 0;
@@ -1400,16 +1400,16 @@ u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
         u16 subOff = off % 100;
         if(bNum < 1 || bNum > LI_BATTERY_NUM || subOff >= BATT_PARA_RANGE) return BMS_WR_ERR_LOCK;
         u8  s; u16 bReg;
-        if(subOff < BATT_PARA1)                        { s = 0; bReg = 0x003C + subOff; }                          // æ®µ1 å‚æ•°
-        else if(subOff < BATT_PARA1 + BATT_RESERVED)   { s = 1; bReg = 0x0073 + (subOff - BATT_PARA1); }            // é¢„ç•™åŒº
-        else                                           { s = 2; bReg = 0x0096 + (subOff - BATT_PARA1 - BATT_RESERVED); } // SNç 
+        if(subOff < BATT_PARA1)                        { s = 0; bReg = 0x003C + subOff; }                          // ¶Î1 ²ÎÊı
+        else if(subOff < BATT_PARA1 + BATT_RESERVED)   { s = 1; bReg = 0x0073 + (subOff - BATT_PARA1); }            // Ô¤ÁôÇø
+        else                                           { s = 2; bReg = 0x0096 + (subOff - BATT_PARA1 - BATT_RESERVED); } // SNÂë
 
-        if(bNum != battNum || s != seg)            // ç”µæ± /æ®µåˆ‡æ¢ â†’ å…ˆå‘ä¸Šä¸€æ‰¹
+        if(bNum != battNum || s != seg)            // µç³Ø/¶ÎÇĞ»» ¡ú ÏÈ·¢ÉÏÒ»Åú
         {
             if(batchCnt > 0) 
 						{
-                u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);   // åŒæ­¥ç­‰BMSåº”ç­”
-                if(r != BMS_WR_OK) return r;       // è¯¥æ®µå¤±è´¥ï¼Œç«‹å³ç»ˆæ­¢
+                u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);   // Í¬²½µÈBMSÓ¦´ğ
+                if(r != BMS_WR_OK) return r;       // ¸Ã¶ÎÊ§°Ü£¬Á¢¼´ÖÕÖ¹
                 batchCnt = 0;
             }
             battNum = bNum; seg = s; bmsStart = bReg;
@@ -1418,42 +1418,42 @@ u8 ForwardPlatformWriteToBms(u16 platformStart, u16 *vals, u16 count)
     }
     if(batchCnt > 0)
     {
-        u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);           // åŒæ­¥ç­‰BMSåº”ç­”
+        u8 r = BmsWriteMultiRegAck(battNum, bmsStart, batchCnt, batch);           // Í¬²½µÈBMSÓ¦´ğ
         if(r != BMS_WR_OK) return r;
     }
     return BMS_WR_OK;
 }
-// æµ‹è¯•ç”¨ï¼šç»™ gModbusReg å¡«å……å·²çŸ¥å€¼ï¼Œæ–¹ä¾¿éªŒè¯ä¼ è¾“
-// PACE åè®®å¸ƒå±€ï¼šæ¯ç”µæ±  122 ä¸ªæœ‰æ•ˆå¯„å­˜å™¨ + æœªä½¿ç”¨åŒºå¡« 0xFFFF
-// å€¼ç¼–ç ï¼šç”µæ± å·Ã—1000 + åŒºåŸŸå·Ã—100 + åŒºåŸŸå†…åç§»
-//   åŒºåŸŸ0(æ•°æ®): offset 0~39   â†’ batt1: 1000~1039
-//   åŒºåŸŸ1(å‚æ•°1): offset 40~94  â†’ batt1: 1100~1154
-//   åŒºåŸŸ2(å‚æ•°2): offset 110~139 â†’ batt1: 1200~1229 (95~109 é¢„ç•™)
+// ²âÊÔÓÃ£º¸ø gModbusReg Ìî³äÒÑÖªÖµ£¬·½±ãÑéÖ¤´«Êä
+// PACE Ğ­Òé²¼¾Ö£ºÃ¿µç³Ø 122 ¸öÓĞĞ§¼Ä´æÆ÷ + Î´Ê¹ÓÃÇøÌî 0xFFFF
+// Öµ±àÂë£ºµç³ØºÅ¡Á1000 + ÇøÓòºÅ¡Á100 + ÇøÓòÄÚÆ«ÒÆ
+//   ÇøÓò0(Êı¾İ): offset 0~39   ¡ú batt1: 1000~1039
+//   ÇøÓò1(²ÎÊı1): offset 40~94  ¡ú batt1: 1100~1154
+//   ÇøÓò2(²ÎÊı2): offset 110~139 ¡ú batt1: 1200~1229 (95~109 Ô¤Áô)
 void FillGModbusRegTest(void)
 {
     for (u8 bat = 0; bat < LI_BATTERY_NUM; bat++)
     {
         u16 base = bat * MB_BATT_BASE;
 
-        // æœªä½¿ç”¨åŒºå¡« 0xFFFF
+        // Î´Ê¹ÓÃÇøÌî 0xFFFF
         for (u16 reg = 0; reg < MB_BATT_BASE; reg++)
         {
             gModbusReg[base + reg] = 0xFFFF;
         }
 
-        // ç”µæ± æ•°æ® (cmd=0, 40ä¸ª, offset 0~39)
+        // µç³ØÊı¾İ (cmd=0, 40¸ö, offset 0~39)
         for (u16 i = 0; i < 40; i++)
         {
             gModbusReg[base + 0 + i] = (bat + 1) * 1000 + 0 * 100 + i;
         }
 
-        // å‚æ•°æ®µ1 (cmd=1, 55ä¸ª, offset 40~94)
+        // ²ÎÊı¶Î1 (cmd=1, 55¸ö, offset 40~94)
         for (u16 i = 0; i < 55; i++)
         {
             gModbusReg[base + 40 + i] = (bat + 1) * 1000 + 1 * 100 + i;
         }
 
-        // å‚æ•°æ®µ2 (cmd=2, 30ä¸ª, offset 110~139, 95~109 é¢„ç•™)
+        // ²ÎÊı¶Î2 (cmd=2, 30¸ö, offset 110~139, 95~109 Ô¤Áô)
         for (u16 i = 0; i < 30; i++)
         {
             gModbusReg[base + 110 + i] = (bat + 1) * 1000 + 2 * 100 + i;
